@@ -12,7 +12,7 @@ from detection_logic import InstanceDetector, ComplianceChecker, SnapshotManager
 from database import Database
 from kiosk_logic import KioskSession
 from hardware import HardwareLink
-from ppe_stabilizer import PPETemporalStabilizer, box_intersection_ratio
+from ppe_stabilizer import PPETemporalStabilizer, box_intersection_ratio, suppress_duplicates
 import torch
 import checklog
 import json
@@ -51,8 +51,9 @@ DEFAULT_SETTINGS = {
     'camera_width': 640,
     'camera_height': 320,
     'device': 'gpu',
-    'selected_model': 'yolo11x_sota',  # 'yolo11x_sota', 'safesight_19cls', or 'yolov8s_master'
-    'kiosk_pass_history_mode': 'latest'  # 'latest' or 'all'
+    'selected_model': 'yolov8s_master',  # 'yolov8s_master' (โมเดลเดิมเสถียร), 'yolo11m_custom_sota', 'yolo11x_sota'
+    'kiosk_pass_history_mode': 'latest',  # 'latest' or 'all'
+    'show_test_scenarios': False  # ควบคุมการแสดงผลแถบเลือกภาพทดสอบจำลองบนหน้า /kiosk
 }
 
 def load_settings():
@@ -95,38 +96,70 @@ def get_inference_device():
     return 'cpu', "CPU (Standard Mode)"
 
 def get_available_models():
-    """Return dictionary of available PPE detection models"""
+    """Return dictionary of available production PPE detection models in production_models/"""
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    return {
+    prod_dir = os.path.join(base_dir, 'production_models')
+    os.makedirs(prod_dir, exist_ok=True)
+    
+    # Standard Verified Production Models
+    registry = {
+        'yolov8s_master': {
+            'id': 'yolov8s_master',
+            'name': 'YOLOv8s Master 200-Epoch (โมเดลเดิม Custom Site Dataset)',
+            'path': os.path.join(prod_dir, 'yolov8s_master_200epochs.pt'),
+            'arch': 'YOLOv8 Small (200 Epochs)',
+            'desc': 'โมเดลเดิมที่ผ่านการเทรนบนไซต์งานจริง 200 epochs น้ำหนักเบา ความเร็วสูง เสถียร',
+            'classes': ['Hardhat', 'Mask', 'NO-Hardhat', 'NO-Mask', 'NO-Safety Vest', 'Person', 'Safety Vest']
+        },
+        'yolo11m_custom_sota': {
+            'id': 'yolo11m_custom_sota',
+            'name': 'YOLO11m SOTA Custom (โมเดลใหม่ 4-Class Focus จาก Colab)',
+            'path': os.path.join(prod_dir, 'yolo11m_custom_sota_colab.pt'),
+            'arch': 'YOLO11 Medium SOTA (800px)',
+            'desc': 'โมเดล YOLO11m รุ่นใหม่ล่าสุด โฟกัสเฉพาะหมวกและเสื้อกั๊ก 4 คลาส ความแม่นยำสูงพิเศษ',
+            'classes': ['Hardhat', 'NO-Hardhat', 'Safety-Vest', 'NO-Safety-Vest']
+        },
         'yolo11x_sota': {
             'id': 'yolo11x_sota',
-            'name': 'YOLO11x PPE SOTA (อันดับ 1 ล่าสุด - ความแม่นยำสูงสุดในโลก)',
-            'path': os.path.abspath(os.path.join(base_dir, '../Model-Training/Outputs/runs/detect/pretrained_models/yolo11x_ppe_leeyunjai.pt')),
+            'name': 'YOLO11x PPE Enterprise SOTA (สถาปัตยกรรมระดับโลก Extra-Large)',
+            'path': os.path.join(prod_dir, 'yolo11x_ppe_sota_enterprise.pt'),
             'arch': 'YOLO11 Extra-Large',
-            'desc': 'สถาปัตยกรรม YOLO11x พารามิเตอร์สูงสุด ตรวจจับหมวก เสื้อกั๊ก คนงาน ได้คมชัดที่สุด',
+            'desc': 'สถาปัตยกรรม YOLO11x พารามิเตอร์สูงสุด ตรวจจับหมวก เสื้อกั๊ก คนงาน คมชัดที่สุด',
             'classes': ['helmet', 'no-helmet', 'vest', 'no-vest', 'person']
         },
         'safesight_19cls': {
             'id': 'safesight_19cls',
-            'name': 'SafeSight Comprehensive PPE (19 Classes - รองรับ Mask & Boots)',
-            'path': os.path.abspath(os.path.join(base_dir, '../Model-Training/Outputs/runs/detect/pretrained_models/yolov8_safesight_ppe_19cls.pt')),
+            'name': 'SafeSight Comprehensive (19 Classes - รองรับ Mask & Boots)',
+            'path': os.path.join(prod_dir, 'yolov8_safesight_19cls_comprehensive.pt'),
             'arch': 'YOLOv8 Comprehensive',
             'desc': 'ครอบคลุม 19 คลาส ตรวจจับ Hardhat, Vest, Mask, Boots, Gloves ครบถ้วน',
             'classes': ['Hard_hat', 'Vest', 'Mask', 'Boots', 'Glove', 'No-Helmet', 'No-Vest', 'No-Mask', 'Worker']
-        },
-        'yolov8s_master': {
-            'id': 'yolov8s_master',
-            'name': 'YOLOv8s Master 200-Epoch (โมเดลเดิม Custom Dataset)',
-            'path': os.path.abspath(os.path.join(base_dir, '../Model-Training/Outputs/runs/detect/yolov8s_ppe_css_200_epochs/weights/best.pt')),
-            'arch': 'YOLOv8 Small (200 Epochs)',
-            'desc': 'โมเดลเดิมที่เทรนเอง 200 epochs น้ำหนักเบา ความเร็วสูง',
-            'classes': ['Hardhat', 'Mask', 'NO-Hardhat', 'NO-Mask', 'NO-Safety Vest', 'Person', 'Safety Vest']
         }
     }
+    
+    # Map of known filenames to avoid duplication
+    known_paths = {os.path.abspath(v['path']): k for k, v in registry.items()}
+    
+    # Auto-scan any extra .pt files placed directly into production_models
+    for fname in os.listdir(prod_dir):
+        if fname.endswith('.pt'):
+            abs_p = os.path.abspath(os.path.join(prod_dir, fname))
+            if abs_p not in known_paths and fname not in ['yolov8s_ppe_model_with_cap_class.pt']:
+                fkey = os.path.splitext(fname)[0]
+                registry[fkey] = {
+                    'id': fkey,
+                    'name': f'โมเดลนำเข้า: {fname}',
+                    'path': abs_p,
+                    'arch': 'YOLO Custom Model',
+                    'desc': f'ไฟล์โมเดลที่นำเข้ามาใส่ในโฟลเดอร์ production_models/{fname}',
+                    'classes': ['PPE-Objects']
+                }
+                
+    return registry
 
 def load_model(model_key=None):
-    """Load selected PPE Model + Dedicated Cap Verifier on GPU/CUDA or CPU"""
-    global model, cap_verifier, current_settings
+    """Load selected PPE Model + Dedicated Cap Verifier + Ultra-fast Person Backbone on GPU/CUDA or CPU"""
+    global model, cap_verifier, person_detector, current_settings
     models_registry = get_available_models()
     if model_key is None:
         model_key = current_settings.get('selected_model', 'yolo11x_sota')
@@ -144,6 +177,9 @@ def load_model(model_key=None):
         os.path.dirname(__file__),
         '../Model-Training/Outputs/runs/detect/yolov8s_ppe_model_with_cap_class/weights/best.pt'
     ))
+    person_backbone_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '../yolo11n.pt'))
+    if not os.path.exists(person_backbone_path):
+        person_backbone_path = os.path.abspath('yolo11n.pt')
     
     device_id, device_label = get_inference_device()
     print(f"[+] [ACCELERATION] Using Device: {device_label}")
@@ -164,6 +200,15 @@ def load_model(model_key=None):
             cap_verifier.to(device_id)
         except Exception as e:
             print(f"Warning: could not move cap verifier to {device_id}: {e}")
+
+    # Load high-speed Person detector backbone (ensures Person class is always available)
+    if os.path.exists(person_backbone_path):
+        try:
+            person_detector = YOLO(person_backbone_path)
+            person_detector.to(device_id)
+            print(f"[+] [PERSON-BACKBONE] Loaded {person_backbone_path}")
+        except Exception as e:
+            print(f"Warning: could not initialize person backbone: {e}")
 
 def is_headwear_a_cap(img, head_box, current_class='Hardhat'):
     """
@@ -221,8 +266,33 @@ def detect_cap_on_person(img, person_bbox):
     return False, 0.0, None
 
 def verify_cap_on_crop(img, bbox):
-    """Check crop for cap verification"""
-    return False, 0.0
+    """Check crop for cap verification using the dedicated cap classifier"""
+    return is_headwear_a_cap(img, bbox)
+
+def verify_safety_vest_color(img, bbox):
+    """
+    ANSI/ISEA 107 and EN ISO 20471 High-Visibility Safety Attire Verification:
+    Examines torso/vest region to confirm presence of authentic fluorescent safety pigments:
+    - Fluorescent Yellow / Lime Green (Hue 20..42, Sat >= 80, Val >= 80)
+    - Safety Orange / Blaze Orange (Hue 5..18, Sat >= 95, Val >= 85)
+    Returns (is_vest: bool, hivis_ratio: float, mean_s: float)
+    """
+    if img is None or bbox is None:
+        return False, 0.0, 0.0
+    h_img, w_img = img.shape[:2]
+    vx1, vy1, vx2, vy2 = [max(0, int(v)) for v in bbox]
+    vx2, vy2 = min(w_img, vx2), min(h_img, vy2)
+    if vx2 - vx1 < 15 or vy2 - vy1 < 15:
+        return False, 0.0, 0.0
+    crop = img[vy1:vy2, vx1:vx2]
+    hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
+    mask_lime = cv2.inRange(hsv, (20, 80, 80), (42, 255, 255))
+    mask_orange = cv2.inRange(hsv, (5, 95, 85), (18, 255, 255))
+    hivis_mask = cv2.bitwise_or(mask_lime, mask_orange)
+    hivis_ratio = cv2.countNonZero(hivis_mask) / float(crop.shape[0] * crop.shape[1])
+    mean_s = float(cv2.mean(hsv)[1])
+    is_vest = (hivis_ratio >= 0.15) or (hivis_ratio >= 0.08 and mean_s >= 80.0)
+    return is_vest, hivis_ratio, mean_s
 
 def get_ppe_class_ids(model_inst, include_mask=None):
     """Filter class IDs to focus STRICTLY on required PPE attire & person based on current settings."""
@@ -283,8 +353,9 @@ def verify_person_ppe_compliance(detections, img_shape):
     for idx, p in enumerate(persons):
         px1, py1, px2, py2 = p['bbox']
         pw, ph = px2 - px1, py2 - py1
-        # Ignore very tiny person boxes (less than 35px height or 25px width)
-        if pw < 25 or ph < 35:
+        # Ignore very tiny person boxes or non-standing/non-worker boxes
+        # A standing worker in frame typically has height >= 120px and aspect ratio ph/pw >= 1.25
+        if pw < 35 or ph < 120 or (ph / max(1.0, pw) < 1.15):
             continue
 
         torso = [px1, py1 + 0.20 * ph, px2, py1 + 0.85 * ph]
@@ -362,8 +433,8 @@ def generate_frames(clean=False):
             ppe_ids = get_ppe_class_ids(model)
             dev_target = get_inference_device()[0]
             
-            # High-Performance Inference on CUDA for 60+ FPS
-            results = model(frame, conf=0.20, iou=0.45, imgsz=640, classes=ppe_ids, agnostic_nms=True, device=dev_target, verbose=False) if ppe_ids else model(frame, conf=0.20, iou=0.45, imgsz=640, agnostic_nms=True, device=dev_target, verbose=False)
+            # High-Performance Inference without hardcoded imgsz (native resolution preserves fine details and angled hardhats)
+            results = model(frame, conf=0.18, iou=0.45, classes=ppe_ids, device=dev_target, verbose=False) if ppe_ids else model(frame, conf=0.18, iou=0.45, device=dev_target, verbose=False)
             
             all_detections = []
             person_boxes = []
@@ -383,6 +454,21 @@ def generate_frames(clean=False):
                     if class_name.lower() == 'person':
                         person_boxes.append(b_int)
 
+            # If active model does not include Person class, run lightweight Person Backbone (YOLO11n)
+            has_native_person = any(c.lower() == 'person' for c in model.names.values())
+            if not has_native_person and person_detector is not None:
+                p_results = person_detector(frame, classes=[0], conf=0.25, imgsz=640, device=dev_target, verbose=False)
+                for p_box in p_results[0].boxes:
+                    px1, py1, px2, py2 = p_box.xyxy[0].cpu().numpy()
+                    p_conf = float(p_box.conf[0])
+                    pb_int = [int(px1), int(py1), int(px2), int(py2)]
+                    all_detections.append({
+                        'class': 'Person',
+                        'confidence': p_conf,
+                        'bbox': pb_int
+                    })
+                    person_boxes.append(pb_int)
+
             # Direct Headwear Cap Verification & Safety Vest High-Vis Color Verification
             for det in all_detections:
                 cls_clean = det['class'].lower().replace('_', '').replace('-', '')
@@ -397,22 +483,11 @@ def generate_frames(clean=False):
                     else:
                         det['is_cap'] = False
                 elif cls_clean in ['safetyvest', 'vest']:
-                    h_img, w_img = frame.shape[:2]
-                    vx1, vy1, vx2, vy2 = [max(0, int(v)) for v in det['bbox']]
-                    vx2, vy2 = min(w_img, vx2), min(h_img, vy2)
-                    if vx2 - vx1 >= 15 and vy2 - vy1 >= 15:
-                        crop = frame[vy1:vy2, vx1:vx2]
-                        hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
-                        # High-vis vest colors (Yellow/Lime/Orange/Red): H in [0..45] or [165..180], S>=70, V>=60
-                        mask1 = cv2.inRange(hsv, (0, 70, 60), (45, 255, 255))
-                        mask2 = cv2.inRange(hsv, (165, 70, 60), (180, 255, 255))
-                        hivis_mask = cv2.bitwise_or(mask1, mask2)
-                        hivis_ratio = cv2.countNonZero(hivis_mask) / float(crop.shape[0] * crop.shape[1])
-                        mean_s = cv2.mean(hsv)[1]
-                        if hivis_ratio < 0.12 and mean_s < 45.0:
-                            det['class'] = 'NO-Safety Vest'
-                            det['is_violation'] = True
-                            det['note'] = 'เสื้อธรรมดา (ไม่ใช่เสื้อสะท้อนแสง)'
+                    is_valid_vest, hivis_ratio, mean_s = verify_safety_vest_color(frame, det['bbox'])
+                    if not is_valid_vest:
+                        det['class'] = 'NO-Safety Vest'
+                        det['is_violation'] = True
+                        det['note'] = 'เสื้อธรรมดา (ไม่ใช่เสื้อสะท้อนแสง)'
             
             # Apply temporal smoothing and anti-flicker stabilization
             det_mode = current_settings.get('detection_mode', 'single')
@@ -552,6 +627,7 @@ def kiosk_state_api():
     state['employee'] = recorder.current()
     pass_mode = current_settings.get('kiosk_pass_history_mode', 'latest')
     state['pass_history_mode'] = pass_mode
+    state['show_test_scenarios'] = current_settings.get('show_test_scenarios', False)
 
     # ดึงประวัติผู้ตรวจผ่านล่าสุด หรือทั้งหมด ตามโหมดที่ตั้งค่าใน /admin
     if pass_mode == 'all':
@@ -1057,6 +1133,17 @@ def api_slideshow_detect(dataset_type, filename):
 
         plotted_img = results[0].plot(line_width=2)
 
+        # Merge Person backbone if model does not detect Person natively
+        has_native_person = any(c.lower() == 'person' for c in model.names.values())
+        if not has_native_person and person_detector is not None:
+            p_res = person_detector(img, classes=[0], conf=0.25, verbose=False)[0]
+            for pb in p_res.boxes:
+                pbx = [int(v) for v in pb.xyxy[0].cpu().numpy()]
+                pconf = float(pb.conf[0])
+                cv2.rectangle(plotted_img, (pbx[0], pbx[1]), (pbx[2], pbx[3]), (255, 140, 0), 2)
+                cv2.putText(plotted_img, f"Person {int(pconf*100)}%", (pbx[0], max(20, pbx[1]-6)),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 140, 0), 2)
+
         detections = []
         violations = []
         compliances = []
@@ -1077,6 +1164,12 @@ def api_slideshow_detect(dataset_type, filename):
                     conf = cap_conf
                     cv2.rectangle(plotted_img, (int(bbox[0]), int(bbox[1])), (int(bbox[2]), int(bbox[3])), (0, 0, 240), 2)
                     cv2.putText(plotted_img, f"NO-Hardhat {int(conf*100)}%", (int(bbox[0]), max(20, int(bbox[1]-6))), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 240), 2)
+            elif name in ['Safety Vest', 'Vest']:
+                is_valid_vest, hivis_ratio, mean_s = verify_safety_vest_color(img, bbox)
+                if not is_valid_vest:
+                    name = 'NO-Safety Vest'
+                    cv2.rectangle(plotted_img, (int(bbox[0]), int(bbox[1])), (int(bbox[2]), int(bbox[3])), (0, 0, 240), 2)
+                    cv2.putText(plotted_img, f"NO-Safety Vest (Shirt)", (int(bbox[0]), max(20, int(bbox[1]-6))), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 240), 2)
             is_neg = name.lower().startswith(('no-', 'no ', 'no_')) or name.lower() in ['cap', 'caps', 'casual-hat']
             det_item = {
                 'id': idx,
@@ -1099,10 +1192,13 @@ def api_slideshow_detect(dataset_type, filename):
         inferred = verify_person_ppe_compliance(detections, img.shape)
         for inf in inferred:
             detections.append(inf)
-            violations.append(inf['class'])
-            bx = [int(v) for v in inf['bbox']]
-            cv2.rectangle(plotted_img, (bx[0], bx[1]), (bx[2], bx[3]), (0, 0, 240), 2)
-            cv2.putText(plotted_img, f"{inf['class']} (Missing)", (bx[0], max(20, bx[1]-6)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 240), 2)
+
+        # Suppress duplicate/overlapping boxes in the same category
+        detections = suppress_duplicates(detections, iou_thresh=0.25, io_min_thresh=0.45)
+
+        # Rebuild violations & compliances from cleanly de-duplicated detections
+        violations = [d['class'] for d in detections if d.get('is_violation')]
+        compliances = [d['class'] for d in detections if not d.get('is_violation') and any(k in d['class'].lower() for k in ['hardhat', 'safety vest', 'vest']) or (d['class'].lower() == 'mask' and current_settings.get('required_ppe', {}).get('mask', False))]
 
         status = 'VIOLATION' if violations else ('COMPLIANT' if compliances else 'SCENE_ONLY')
 
@@ -1157,6 +1253,17 @@ def api_slideshow_upload():
 
         plotted_img = results[0].plot(line_width=2)
 
+        # Merge Person backbone if model does not detect Person natively
+        has_native_person = any(c.lower() == 'person' for c in model.names.values())
+        if not has_native_person and person_detector is not None:
+            p_res = person_detector(img, classes=[0], conf=0.25, verbose=False)[0]
+            for pb in p_res.boxes:
+                pbx = [int(v) for v in pb.xyxy[0].cpu().numpy()]
+                pconf = float(pb.conf[0])
+                cv2.rectangle(plotted_img, (pbx[0], pbx[1]), (pbx[2], pbx[3]), (255, 140, 0), 2)
+                cv2.putText(plotted_img, f"Person {int(pconf*100)}%", (pbx[0], max(20, pbx[1]-6)),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 140, 0), 2)
+
         detections = []
         violations = []
         compliances = []
@@ -1177,6 +1284,12 @@ def api_slideshow_upload():
                     conf = cap_conf
                     cv2.rectangle(plotted_img, (int(bbox[0]), int(bbox[1])), (int(bbox[2]), int(bbox[3])), (0, 0, 240), 2)
                     cv2.putText(plotted_img, f"NO-Hardhat {int(conf*100)}%", (int(bbox[0]), max(20, int(bbox[1]-6))), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 240), 2)
+            elif name in ['Safety Vest', 'Vest']:
+                is_valid_vest, hivis_ratio, mean_s = verify_safety_vest_color(img, bbox)
+                if not is_valid_vest:
+                    name = 'NO-Safety Vest'
+                    cv2.rectangle(plotted_img, (int(bbox[0]), int(bbox[1])), (int(bbox[2]), int(bbox[3])), (0, 0, 240), 2)
+                    cv2.putText(plotted_img, f"NO-Safety Vest (Shirt)", (int(bbox[0]), max(20, int(bbox[1]-6))), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 240), 2)
             is_neg = name.lower().startswith(('no-', 'no ', 'no_')) or name.lower() in ['cap', 'caps', 'casual-hat']
             det_item = {
                 'id': idx,
@@ -1199,10 +1312,13 @@ def api_slideshow_upload():
         inferred = verify_person_ppe_compliance(detections, img.shape)
         for inf in inferred:
             detections.append(inf)
-            violations.append(inf['class'])
-            bx = [int(v) for v in inf['bbox']]
-            cv2.rectangle(plotted_img, (bx[0], bx[1]), (bx[2], bx[3]), (0, 0, 240), 2)
-            cv2.putText(plotted_img, f"{inf['class']} (Missing)", (bx[0], max(20, bx[1]-6)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 240), 2)
+
+        # Suppress duplicate/overlapping boxes in the same category
+        detections = suppress_duplicates(detections, iou_thresh=0.25, io_min_thresh=0.45)
+
+        # Rebuild violations & compliances from cleanly de-duplicated detections
+        violations = [d['class'] for d in detections if d.get('is_violation')]
+        compliances = [d['class'] for d in detections if not d.get('is_violation') and any(k in d['class'].lower() for k in ['hardhat', 'safety vest', 'vest']) or (d['class'].lower() == 'mask' and current_settings.get('required_ppe', {}).get('mask', False))]
 
         status = 'VIOLATION' if violations else ('COMPLIANT' if compliances else 'SCENE_ONLY')
 

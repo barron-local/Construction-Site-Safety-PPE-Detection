@@ -28,8 +28,15 @@ matplotlib>=3.7.0
 pandas>=2.0.0
 requests>=2.31.0
 
-# --------------------------------------------------------------
-# PyTorch GPU Acceleration (CUDA 12.1 Recommended)
-# ติดตั้ง PyTorch สำหรับ GPU (NVIDIA CUDA 12.1) ด้วยคำสั่ง:
-# pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
-# --------------------------------------------------------------
+# ==============================================================
+# 🚀 PyTorch GPU Acceleration (NVIDIA CUDA Support)
+# ==============================================================
+# หากติดตั้งด้วย `pip install -r requirements.txt` ทั่วไป PyPi จะลงเวอร์ชัน CPU ให้โดยอัตโนมัติ
+#
+# 👉 หากเครื่องปลายทางมี GPU (NVIDIA) และต้องการให้ประมวลผล 60+ FPS บน CUDA:
+#    ให้รันคำสั่งนี้เพียงบรรทัดเดียว:
+#
+#    pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+#
+# (รองรับทั้ง NVIDIA RTX 20/30/40 Series และ GTX 16 Series)
+# ==============================================================

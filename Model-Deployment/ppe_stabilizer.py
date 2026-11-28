@@ -349,7 +349,7 @@ class PPETemporalStabilizer:
         valid_raw = []
         for det in raw_detections:
             conf = det.get('confidence', 0.0)
-            if conf < 0.22:
+            if conf < 0.18:
                 continue
             bw = det['bbox'][2] - det['bbox'][0]
             bh = det['bbox'][3] - det['bbox'][1]
@@ -460,7 +460,31 @@ class PPETemporalStabilizer:
 
         # 4. Filter active tracked Persons and PPE items
         all_persons = [t for t in self.tracks.values() if t.class_name.lower() == 'person' and t.missing_frames <= 2]
-        foreground_persons = [p for p in all_persons if (p.bbox[3] - p.bbox[1]) >= min_person_h]
+        
+        # Merge overlapping / vertically split person boxes (e.g. torso + legs detected as separate boxes)
+        merged_persons = []
+        used_pids = set()
+        for p1 in all_persons:
+            if p1.track_id in used_pids:
+                continue
+            box1 = list(p1.bbox)
+            for p2 in all_persons:
+                if p2.track_id == p1.track_id or p2.track_id in used_pids:
+                    continue
+                box2 = p2.bbox
+                # Check horizontal alignment and vertical contact
+                x_overlap = min(box1[2], box2[2]) - max(box1[0], box2[0])
+                min_w = min(box1[2] - box1[0], box2[2] - box2[0])
+                if min_w > 0 and (x_overlap / min_w) > 0.45:
+                    y_gap = max(0, max(box1[1], box2[1]) - min(box1[3], box2[3]))
+                    if y_gap < 40: # touching or overlapping vertically
+                        box1 = [min(box1[0], box2[0]), min(box1[1], box2[1]), max(box1[2], box2[2]), max(box1[3], box2[3])]
+                        used_pids.add(p2.track_id)
+            p1.bbox = box1
+            merged_persons.append(p1)
+            used_pids.add(p1.track_id)
+
+        foreground_persons = [p for p in merged_persons if (p.bbox[3] - p.bbox[1]) >= min_person_h]
         ppe_tracks = [t for t in self.tracks.values() if t.class_name.lower() != 'person' and t.missing_frames <= 2]
 
         # In single person / checkpoint mode, select ONLY the primary foreground worker
@@ -589,7 +613,7 @@ class PPETemporalStabilizer:
 
         # 6. Format initial stabilized detections
         for tid, t in self.tracks.items():
-            if t.hits >= 2 or t.conf >= 0.45:
+            if t.hits >= 2 or t.conf >= 0.30:
                 is_neg = t.class_name.lower().startswith(('no-', 'no ', 'no_')) or getattr(t, 'is_cap', False)
                 cls_to_show = 'NO-Hardhat' if getattr(t, 'is_cap', False) else t.class_name
                 stabilized_detections.append({
@@ -633,9 +657,10 @@ class PPETemporalStabilizer:
                 single_filtered.append(person_det)
 
             # 2. Select at most ONE best headwear item (Hardhat or NO-Hardhat)
+            # Use min_ratio=0.08 to accommodate IoU on small angled hardhats vs large person head zones
             head_candidates = [
                 d for d in stabilized_detections 
-                if get_category(d['class']) == 'head' and _belongs_to_primary(d['bbox'], p_head_box, 0.20)
+                if get_category(d['class']) == 'head' and _belongs_to_primary(d['bbox'], p_head_box, 0.08)
             ]
             if head_candidates:
                 # If there's a cap candidate, it takes precedence as violation
@@ -765,16 +790,19 @@ class PPETemporalStabilizer:
             x1, y1, x2, y2 = [int(v) for v in det['bbox']]
             is_cap = det.get('is_cap', False) or ('(cap)' in cls_name.lower()) or (cls_name.lower() == 'cap') or ('cap' in str(det.get('note', '')).lower())
             is_violation = det.get('is_violation', False) or is_cap
+            is_person = (cls_name.lower() == 'person')
 
             color = (0, 0, 240) if is_violation else color_map.get(cls_name.lower(), (0, 220, 0))
-            thickness = 2
+            thickness = 1 if is_person else 2
 
             # Draw clean rectangle
             cv2.rectangle(annotated, (x1, y1), (x2, y2), color, thickness)
 
             if show_labels:
                 display_name = cls_name
-                if is_cap:
+                if is_person:
+                    display_name = "Person"
+                elif is_cap:
                     if display_name.lower() in ['cap', 'hardhat', 'no-hardhat']:
                         display_name = "NO-Hardhat (cap)"
                     elif '(cap)' not in display_name.lower():

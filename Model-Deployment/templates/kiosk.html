@@ -452,87 +452,63 @@
     margin-top: .25rem;
   }
 
-  /* Futuristic Laser QR Viewfinder HUD */
+  /* Minimal Notion / Linear Style QR Badge Scanner Overlay */
   .qr-hud-overlay {
     position: absolute;
     inset: 0;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     pointer-events: none;
     z-index: 10;
-    animation: fadeInHud 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: fadeInMinimal 0.25s ease-out forwards;
   }
-  @keyframes fadeInHud {
-    from { opacity: 0; transform: scale(0.95); }
-    to { opacity: 1; transform: scale(1); }
+  @keyframes fadeInMinimal {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
   }
   .qr-target-box {
     position: relative;
-    width: clamp(200px, 32vw, 320px);
-    height: clamp(200px, 32vw, 320px);
-    background: radial-gradient(circle, rgba(56, 189, 248, 0.05) 0%, rgba(15, 23, 42, 0) 75%);
-    border: 1px dashed rgba(56, 189, 248, 0.4);
-    border-radius: 18px;
-    box-shadow: 0 0 35px rgba(56, 189, 248, 0.15), inset 0 0 25px rgba(56, 189, 248, 0.08);
+    width: clamp(220px, 32vw, 300px);
+    height: clamp(220px, 32vw, 300px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.08);
+    backdrop-filter: blur(1px);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 8px 30px rgba(0, 0, 0, 0.35);
   }
   .qr-corner {
     position: absolute;
-    width: 28px;
-    height: 28px;
-    border-color: #38bdf8;
+    width: 14px;
+    height: 14px;
+    border-color: #fff;
     border-style: solid;
-    filter: drop-shadow(0 0 6px #38bdf8);
   }
-  .qr-corner.top-left { top: -2px; left: -2px; border-width: 4px 0 0 4px; border-top-left-radius: 12px; }
-  .qr-corner.top-right { top: -2px; right: -2px; border-width: 4px 4px 0 0; border-top-right-radius: 12px; }
-  .qr-corner.bottom-left { bottom: -2px; left: -2px; border-width: 0 0 4px 4px; border-bottom-left-radius: 12px; }
-  .qr-corner.bottom-right { bottom: -2px; right: -2px; border-width: 0 4px 4px 0; border-bottom-right-radius: 12px; }
-  
-  .qr-laser-line {
-    position: absolute;
-    left: 4%;
-    right: 4%;
-    height: 3px;
-    background: linear-gradient(90deg, rgba(56, 189, 248, 0) 0%, #38bdf8 50%, rgba(56, 189, 248, 0) 100%);
-    box-shadow: 0 0 15px 3px #38bdf8, 0 0 25px 6px rgba(56, 189, 248, 0.5);
-    border-radius: 999px;
-    animation: scanLaser 2.2s ease-in-out infinite alternate;
-  }
-  @keyframes scanLaser {
-    0% { top: 6%; opacity: 0.8; }
-    50% { opacity: 1; }
-    100% { top: 92%; opacity: 0.8; }
-  }
+  .qr-corner.top-left { top: -1px; left: -1px; border-width: 2.5px 0 0 2.5px; border-top-left-radius: 6px; }
+  .qr-corner.top-right { top: -1px; right: -1px; border-width: 2.5px 2.5px 0 0; border-top-right-radius: 6px; }
+  .qr-corner.bottom-left { bottom: -1px; left: -1px; border-width: 0 0 2.5px 2.5px; border-bottom-left-radius: 6px; }
+  .qr-corner.bottom-right { bottom: -1px; right: -1px; border-width: 0 2.5px 2.5px 0; border-bottom-right-radius: 6px; }
+
   .qr-hud-label {
-    position: absolute;
-    bottom: -48px;
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
+    margin-top: 1.1rem;
+    display: inline-flex;
     align-items: center;
     gap: .45rem;
-    padding: .35rem .95rem;
-    font-size: .88rem;
-    font-weight: 700;
-    letter-spacing: .02em;
-    color: #e0f2fe;
-    background: rgba(15, 23, 42, 0.85);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    border-radius: 999px;
-    white-space: nowrap;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4), 0 0 12px rgba(56, 189, 248, 0.2);
-    backdrop-filter: blur(8px);
+    padding: .4rem .85rem;
+    font-size: .84rem;
+    font-weight: 500;
+    color: #e2e8f0;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    letter-spacing: .01em;
   }
   .qr-hud-label svg {
-    width: 16px;
-    height: 16px;
-    color: #38bdf8;
-    animation: pulseIcon 1.5s infinite;
-  }
-  @keyframes pulseIcon {
-    0%, 100% { transform: scale(1); opacity: 0.9; }
-    50% { transform: scale(1.15); opacity: 1; filter: drop-shadow(0 0 4px #38bdf8); }
+    width: 14px;
+    height: 14px;
+    color: #94a3b8;
   }
 
   @media (prefers-reduced-motion: reduce) { .sign, .bar i { transition: none; } }
@@ -544,28 +520,27 @@
     <img id="feed" alt="ภาพจากกล้อง">
     <div class="camera-msg" id="camMsg" hidden>ไม่ได้รับภาพจากกล้อง ตรวจสอบสิทธิ์กล้องและสายต่อ ระบบกำลังลองเชื่อมต่อใหม่</div>
     <!-- Virtual Camera Scenario Selector -->
-    <div class="test-scenario-pill" id="scenarioPill">
+    <div class="test-scenario-pill" id="scenarioPill" style="display: none;">
       <span class="test-pill-dot"></span>
       <select id="scenarioSelect" title="เลือกรูปทดสอบจำลอง"></select>
     </div>
 
-    <!-- Futuristic Laser QR Viewfinder HUD (Visible only during 'badge' identification step) -->
+    <!-- Minimal Viewfinder Overlay (Visible only during 'badge' identification step) -->
     <div class="qr-hud-overlay" id="qrHudOverlay" hidden>
       <div class="qr-target-box">
         <div class="qr-corner top-left"></div>
         <div class="qr-corner top-right"></div>
         <div class="qr-corner bottom-left"></div>
         <div class="qr-corner bottom-right"></div>
-        <div class="qr-laser-line"></div>
-        <div class="qr-hud-label">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="7" height="7"></rect>
-            <rect x="14" y="3" width="7" height="7"></rect>
-            <rect x="14" y="14" width="7" height="7"></rect>
-            <rect x="3" y="14" width="7" height="7"></rect>
-          </svg>
-          <span>วางบัตร QR Code ในกรอบนี้</span>
-        </div>
+      </div>
+      <div class="qr-hud-label">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7"></rect>
+          <rect x="14" y="3" width="7" height="7"></rect>
+          <rect x="14" y="14" width="7" height="7"></rect>
+          <rect x="3" y="14" width="7" height="7"></rect>
+        </svg>
+        <span>ถือบัตรพนักงานให้กล้องเห็น</span>
       </div>
     </div>
   </section>
@@ -1002,6 +977,11 @@ async function poll() {
       startCountdown();
     }
     render(s);
+    // Scenario pill visibility controlled by Admin settings
+    const pill = $('scenarioPill');
+    if (pill) {
+      pill.style.display = (s.show_test_scenarios === true) ? 'flex' : 'none';
+    }
     const bad = s.stale;
     $('camMsg').hidden = !bad;
     if (bad && Date.now() - lastRestart > 8000) { lastRestart = Date.now(); startFeed(); }

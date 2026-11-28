@@ -314,11 +314,12 @@
           <div class="form-group">
             <label for="modelSelect">เลือกโมเดล AI ตรวจจับ (Detection Model Engine):</label>
             <select id="modelSelect" onchange="switchModelQuick(this.value)" style="border: 2px solid var(--blue); font-weight: 600;">
-              <option value="yolo11x_sota">YOLO11x PPE SOTA (อันดับ 1 ล่าสุด - ความแม่นยำสูงสุดในโลก)</option>
+              <option value="yolov8s_master">YOLOv8s Master 200-Epoch (โมเดลเดิม Custom Site Dataset)</option>
+              <option value="yolo11m_custom_sota">YOLO11m SOTA Custom (โมเดลใหม่ 4-Class Focus จาก Colab)</option>
+              <option value="yolo11x_sota">YOLO11x PPE Enterprise SOTA (สถาปัตยกรรมระดับโลก Extra-Large)</option>
               <option value="safesight_19cls">SafeSight Comprehensive (19 Classes - รองรับ Mask & Boots)</option>
-              <option value="yolov8s_master">YOLOv8s Master 200-Epoch (โมเดลเดิม Custom Dataset)</option>
             </select>
-            <div class="form-hint" id="modelDescHint">สลับโมเดลได้ทันทีโดยไม่ต้องรีสตาร์ตเซิร์ฟเวอร์</div>
+            <div class="form-hint" id="modelDescHint">เก็บในโฟลเดอร์ <code>Model-Deployment/production_models/</code> สลับโมเดลได้ทันทีโดยไม่ต้องรีสตาร์ตเซิร์ฟเวอร์</div>
           </div>
 
           <div class="form-group">
@@ -356,6 +357,14 @@
               <option value="all">ประวัติผู้ตรวจผ่านทั้งหมด</option>
             </select>
             <div class="form-hint">เลือกว่าจะให้แถบข้างในหน้าจุดตรวจแสดงเฉพาะคนล่าสุด หรือแสดงรายการทั้งหมด</div>
+          </div>
+
+          <div class="form-group">
+            <label style="cursor: pointer; display: flex; align-items: center; gap: .5rem; font-weight: 600;">
+              <input type="checkbox" id="showTestScenarios" onchange="switchTestScenariosQuick()">
+              แสดงแถบเลือกภาพทดสอบจำลอง (Virtual Test Scenarios) บนหน้า Kiosk
+            </label>
+            <div class="form-hint">เปิดเมื่อต้องการเดโมหรือทดสอบรูปตัวอย่างคนงานโดยไม่ต้องใช้กล้องจริง (ปิดไว้ในการใช้งานจริง)</div>
           </div>
 
           <div class="form-group">
@@ -667,6 +676,31 @@ async function switchPassHistoryModeQuick(modeVal) {
   }
 }
 
+async function switchTestScenariosQuick() {
+  const show = $('showTestScenarios') ? $('showTestScenarios').checked : false;
+  const updated = {
+    ...currentConfig,
+    show_test_scenarios: show
+  };
+
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updated)
+    });
+    if (res.ok) {
+      currentConfig = updated;
+      try {
+        localStorage.setItem('ppe_admin_settings', JSON.stringify(updated));
+      } catch (err) {}
+      showToast(show ? 'เปิดแถบเลือกภาพทดสอบจำลองบนหน้า Kiosk แล้ว' : 'ซ่อนแถบเลือกภาพทดสอบจำลองบนหน้า Kiosk แล้ว', true);
+    }
+  } catch (e) {
+    console.error('Error switching test scenarios visibility:', e);
+  }
+}
+
 async function switchPpeQuick() {
   const helmet = $('ppeHelmet').checked;
   const vest = $('ppeVest').checked;
@@ -724,9 +758,39 @@ async function refreshDevices() {
   }
 }
 
+// Dynamic population of available models from backend
+async function populateAvailableModels() {
+  try {
+    const res = await fetch('/api/models');
+    if (!res.ok) return;
+    const data = await res.json();
+    const sel = $('modelSelect');
+    if (!sel || !data.models) return;
+    
+    sel.innerHTML = '';
+    data.models.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      const statusText = m.available ? '' : ' (ยังไม่ได้นำเข้าไฟล์)';
+      opt.textContent = m.name + statusText;
+      if (!m.available) {
+        opt.style.color = '#888';
+      }
+      sel.appendChild(opt);
+    });
+    
+    if (data.selected) {
+      sel.value = data.selected;
+    }
+  } catch (e) {
+    console.warn('Could not populate models list dynamically:', e);
+  }
+}
+
 // Load current system settings
 async function loadSettings() {
   try {
+    await populateAvailableModels();
     const res = await fetch('/api/settings');
     currentConfig = await res.json();
     
@@ -748,6 +812,11 @@ async function loadSettings() {
     // Select pass history mode
     if ($('passHistoryModeSelect') && currentConfig.kiosk_pass_history_mode) {
       $('passHistoryModeSelect').value = currentConfig.kiosk_pass_history_mode;
+    }
+
+    // Virtual Test Scenarios toggle
+    if ($('showTestScenarios')) {
+      $('showTestScenarios').checked = !!currentConfig.show_test_scenarios;
     }
 
     // PPE checkboxes
@@ -776,6 +845,7 @@ async function saveCameraSettings(e) {
     camera_height: h,
     device: $('renderDeviceSelect').value,
     kiosk_pass_history_mode: $('passHistoryModeSelect') ? $('passHistoryModeSelect').value : 'latest',
+    show_test_scenarios: $('showTestScenarios') ? $('showTestScenarios').checked : false,
     required_ppe: {
       helmet: $('ppeHelmet').checked,
       vest: $('ppeVest').checked,
