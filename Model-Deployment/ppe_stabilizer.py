@@ -463,6 +463,13 @@ class PPETemporalStabilizer:
         foreground_persons = [p for p in all_persons if (p.bbox[3] - p.bbox[1]) >= min_person_h]
         ppe_tracks = [t for t in self.tracks.values() if t.class_name.lower() != 'person' and t.missing_frames <= 2]
 
+        # In single person / checkpoint mode, select ONLY the primary foreground worker
+        primary_person = None
+        if mode == 'single' and foreground_persons:
+            primary_person = max(foreground_persons, key=lambda p: (p.bbox[2] - p.bbox[0]) * (p.bbox[3] - p.bbox[1]))
+            # Restrict foreground_persons to ONLY the primary person to prevent background people from contaminating results
+            foreground_persons = [primary_person]
+
         stabilized_detections = []
         synthetic_violations = []
 
@@ -477,12 +484,12 @@ class PPETemporalStabilizer:
             ph = py2 - py1
 
             # Head and torso zones (generous bounds covering hardhat above head and vest shoulders/stomach)
-            head_box = [px1 - 0.12 * pw, py1 - 0.22 * ph, px2 + 0.12 * pw, py1 + 0.44 * ph]
-            torso_box = [px1 - 0.15 * pw, py1 + 0.14 * ph, px2 + 0.15 * pw, max(py2, int(py1 + 1.10 * ph))]
+            head_box = [px1 - 0.05 * pw, py1 - 0.15 * ph, px2 + 0.05 * pw, py1 + 0.38 * ph]
+            torso_box = [px1 - 0.05 * pw, py1 + 0.15 * ph, px2 + 0.05 * pw, py1 + 0.85 * ph]
 
             # Check if there is an active direct model detection for torso PPE
             has_direct_torso = any(
-                item.category == 'torso' and (box_intersection_ratio(item.bbox, torso_box) > 0.05 or calculate_iou(item.bbox, torso_box) > 0.05)
+                item.category == 'torso' and (box_intersection_ratio(item.bbox, torso_box) > 0.15 or calculate_iou(item.bbox, torso_box) > 0.15)
                 for item in ppe_tracks
             )
             # Torso is visible if directly detected by YOLO OR if person box is tall enough (ph >= 160 and ph >= 0.50 * pw)
@@ -498,21 +505,25 @@ class PPETemporalStabilizer:
                 icat = item.category
                 icls = item.class_name.lower()
                 is_neg = icls.startswith(('no-', 'no ', 'no_'))
+                # Strict check: item center must belong inside this person's horizontal span
+                ix_center = (item.bbox[0] + item.bbox[2]) / 2.0
+                if not (px1 - 0.10 * pw <= ix_center <= px2 + 0.10 * pw):
+                    continue
 
                 if icat == 'head':
-                    if not is_neg and (box_intersection_ratio(item.bbox, head_box) > 0.08 or calculate_iou(item.bbox, head_box) > 0.08):
+                    if not is_neg and (box_intersection_ratio(item.bbox, head_box) > 0.20 or calculate_iou(item.bbox, head_box) > 0.20):
                         has_helmet = True
-                    elif is_neg and (box_intersection_ratio(item.bbox, head_box) > 0.08 or calculate_iou(item.bbox, head_box) > 0.08):
+                    elif is_neg and (box_intersection_ratio(item.bbox, head_box) > 0.20 or calculate_iou(item.bbox, head_box) > 0.20):
                         direct_no_helmet = True
 
                 if icat == 'torso':
-                    if not is_neg and (box_intersection_ratio(item.bbox, torso_box) > 0.05 or calculate_iou(item.bbox, torso_box) > 0.05):
+                    if not is_neg and (box_intersection_ratio(item.bbox, torso_box) > 0.18 or calculate_iou(item.bbox, torso_box) > 0.18):
                         has_vest = True
-                    elif is_neg and (box_intersection_ratio(item.bbox, torso_box) > 0.05 or calculate_iou(item.bbox, torso_box) > 0.05):
+                    elif is_neg and (box_intersection_ratio(item.bbox, torso_box) > 0.18 or calculate_iou(item.bbox, torso_box) > 0.18):
                         direct_no_vest = True
 
                 if icat == 'face':
-                    if not is_neg and (box_intersection_ratio(item.bbox, head_box) > 0.08 or calculate_iou(item.bbox, head_box) > 0.08):
+                    if not is_neg and (box_intersection_ratio(item.bbox, head_box) > 0.20 or calculate_iou(item.bbox, head_box) > 0.20):
                         has_mask = True
 
             comp_tracker = self.person_compliance[pid]
@@ -604,8 +615,15 @@ class PPETemporalStabilizer:
             px1, py1, px2, py2 = primary_p.bbox
             pw, ph = px2 - px1, py2 - py1
             
-            p_head_box = [px1 - 0.12 * pw, py1 - 0.22 * ph, px2 + 0.12 * pw, py1 + 0.44 * ph]
-            p_torso_box = [px1 - 0.15 * pw, py1 + 0.14 * ph, px2 + 0.15 * pw, max(py2, int(py1 + 1.10 * ph))]
+            p_head_box = [px1 - 0.05 * pw, py1 - 0.15 * ph, px2 + 0.05 * pw, py1 + 0.38 * ph]
+            p_torso_box = [px1 - 0.05 * pw, py1 + 0.15 * ph, px2 + 0.05 * pw, py1 + 0.85 * ph]
+
+            def _belongs_to_primary(bbox, zone_box, min_ratio):
+                cx = (bbox[0] + bbox[2]) / 2.0
+                cy = (bbox[1] + bbox[3]) / 2.0
+                if not (zone_box[0] <= cx <= zone_box[2] and zone_box[1] <= cy <= zone_box[3]):
+                    return False
+                return box_intersection_ratio(bbox, zone_box) > min_ratio or calculate_iou(bbox, zone_box) > min_ratio
 
             single_filtered = []
             
@@ -617,7 +635,7 @@ class PPETemporalStabilizer:
             # 2. Select at most ONE best headwear item (Hardhat or NO-Hardhat)
             head_candidates = [
                 d for d in stabilized_detections 
-                if get_category(d['class']) == 'head' and (box_intersection_ratio(d['bbox'], p_head_box) > 0.08 or calculate_iou(d['bbox'], p_head_box) > 0.08)
+                if get_category(d['class']) == 'head' and _belongs_to_primary(d['bbox'], p_head_box, 0.20)
             ]
             if head_candidates:
                 # If there's a cap candidate, it takes precedence as violation
@@ -635,7 +653,7 @@ class PPETemporalStabilizer:
             # 3. Select at most ONE best torso item (Safety Vest or NO-Safety Vest)
             torso_candidates = [
                 d for d in stabilized_detections 
-                if get_category(d['class']) == 'torso' and (box_intersection_ratio(d['bbox'], p_torso_box) > 0.05 or calculate_iou(d['bbox'], p_torso_box) > 0.05)
+                if get_category(d['class']) == 'torso' and _belongs_to_primary(d['bbox'], p_torso_box, 0.18)
             ]
             if torso_candidates:
                 # If a real Safety Vest is detected, ALWAYS show it immediately without dropping
@@ -658,7 +676,7 @@ class PPETemporalStabilizer:
             if required_ppe.get('mask', False):
                 face_candidates = [
                     d for d in stabilized_detections 
-                    if get_category(d['class']) == 'face' and (box_intersection_ratio(d['bbox'], p_head_box) > 0.08 or calculate_iou(d['bbox'], p_head_box) > 0.08)
+                    if get_category(d['class']) == 'face' and _belongs_to_primary(d['bbox'], p_head_box, 0.20)
                 ]
                 if face_candidates:
                     best_face = max(face_candidates, key=lambda d: d.get('confidence', 0))

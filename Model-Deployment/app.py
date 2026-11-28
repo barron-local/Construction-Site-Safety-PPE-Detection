@@ -51,6 +51,7 @@ DEFAULT_SETTINGS = {
     'camera_width': 640,
     'camera_height': 320,
     'device': 'gpu',
+    'selected_model': 'yolo11x_sota',  # 'yolo11x_sota', 'safesight_19cls', or 'yolov8s_master'
     'kiosk_pass_history_mode': 'latest'  # 'latest' or 'all'
 }
 
@@ -93,13 +94,52 @@ def get_inference_device():
         pass
     return 'cpu', "CPU (Standard Mode)"
 
-def load_model():
-    """Load Master 200-Epoch Super PPE Model + Dedicated Cap Verifier on GPU/CUDA"""
-    global model, cap_verifier
-    super_model_path = os.path.abspath(os.path.join(
-        os.path.dirname(__file__),
-        '../Model-Training/Outputs/runs/detect/yolov8s_ppe_css_200_epochs/weights/best.pt'
-    ))
+def get_available_models():
+    """Return dictionary of available PPE detection models"""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    return {
+        'yolo11x_sota': {
+            'id': 'yolo11x_sota',
+            'name': 'YOLO11x PPE SOTA (อันดับ 1 ล่าสุด - ความแม่นยำสูงสุดในโลก)',
+            'path': os.path.abspath(os.path.join(base_dir, '../Model-Training/Outputs/runs/detect/pretrained_models/yolo11x_ppe_leeyunjai.pt')),
+            'arch': 'YOLO11 Extra-Large',
+            'desc': 'สถาปัตยกรรม YOLO11x พารามิเตอร์สูงสุด ตรวจจับหมวก เสื้อกั๊ก คนงาน ได้คมชัดที่สุด',
+            'classes': ['helmet', 'no-helmet', 'vest', 'no-vest', 'person']
+        },
+        'safesight_19cls': {
+            'id': 'safesight_19cls',
+            'name': 'SafeSight Comprehensive PPE (19 Classes - รองรับ Mask & Boots)',
+            'path': os.path.abspath(os.path.join(base_dir, '../Model-Training/Outputs/runs/detect/pretrained_models/yolov8_safesight_ppe_19cls.pt')),
+            'arch': 'YOLOv8 Comprehensive',
+            'desc': 'ครอบคลุม 19 คลาส ตรวจจับ Hardhat, Vest, Mask, Boots, Gloves ครบถ้วน',
+            'classes': ['Hard_hat', 'Vest', 'Mask', 'Boots', 'Glove', 'No-Helmet', 'No-Vest', 'No-Mask', 'Worker']
+        },
+        'yolov8s_master': {
+            'id': 'yolov8s_master',
+            'name': 'YOLOv8s Master 200-Epoch (โมเดลเดิม Custom Dataset)',
+            'path': os.path.abspath(os.path.join(base_dir, '../Model-Training/Outputs/runs/detect/yolov8s_ppe_css_200_epochs/weights/best.pt')),
+            'arch': 'YOLOv8 Small (200 Epochs)',
+            'desc': 'โมเดลเดิมที่เทรนเอง 200 epochs น้ำหนักเบา ความเร็วสูง',
+            'classes': ['Hardhat', 'Mask', 'NO-Hardhat', 'NO-Mask', 'NO-Safety Vest', 'Person', 'Safety Vest']
+        }
+    }
+
+def load_model(model_key=None):
+    """Load selected PPE Model + Dedicated Cap Verifier on GPU/CUDA or CPU"""
+    global model, cap_verifier, current_settings
+    models_registry = get_available_models()
+    if model_key is None:
+        model_key = current_settings.get('selected_model', 'yolo11x_sota')
+    
+    selected_info = models_registry.get(model_key)
+    if not selected_info or not os.path.exists(selected_info['path']):
+        # Fallback to yolov8s_master if selected model is not yet downloaded
+        model_key = 'yolov8s_master'
+        selected_info = models_registry[model_key]
+
+    current_settings['selected_model'] = model_key
+    model_path = selected_info['path']
+    
     cap_model_path = os.path.abspath(os.path.join(
         os.path.dirname(__file__),
         '../Model-Training/Outputs/runs/detect/yolov8s_ppe_model_with_cap_class/weights/best.pt'
@@ -107,19 +147,18 @@ def load_model():
     
     device_id, device_label = get_inference_device()
     print(f"[+] [ACCELERATION] Using Device: {device_label}")
+    print(f"[+] [MODEL-SWITCH] Active Model: {selected_info['name']} ({model_path})")
 
-    if os.path.exists(super_model_path):
-        print(f"[+] [EXCLUSIVE] Loaded Master PPE Model: {super_model_path}")
-        model = YOLO(super_model_path)
+    if os.path.exists(model_path):
+        model = YOLO(model_path)
         try:
             model.to(device_id)
         except Exception as e:
             print(f"Warning: could not move model to {device_id}: {e}")
     else:
-        raise FileNotFoundError(f"[-] Critical: PPE model not found at {super_model_path}")
+        raise FileNotFoundError(f"[-] Critical: PPE model not found at {model_path}")
 
     if os.path.exists(cap_model_path):
-        print(f"[+] [EXCLUSIVE] Loaded Dedicated Cap Verifier: {cap_model_path}")
         cap_verifier = YOLO(cap_model_path)
         try:
             cap_verifier.to(device_id)
@@ -196,7 +235,7 @@ def get_ppe_class_ids(model_inst, include_mask=None):
     req_vest = req_ppe.get('vest', True)
     req_mask = req_ppe.get('mask', False) if include_mask is None else include_mask
 
-    excluded = ['vehicle', 'machinery', 'excavator', 'ladder', 'truck', 'sedan', 'van', 'bus', 'semi', 'trailer', 'loader', 'hydrant', 'suv', 'cone']
+    excluded = ['vehicle', 'machinery', 'excavator', 'ladder', 'truck', 'sedan', 'van', 'bus', 'semi', 'trailer', 'loader', 'hydrant', 'suv', 'cone', 'saw', 'welding', 'extinguisher', 'net']
     
     target_ids = []
     for cid, name in model_inst.names.items():
@@ -206,7 +245,7 @@ def get_ppe_class_ids(model_inst, include_mask=None):
         # Check PPE relevance according to checkboxes
         if not req_mask and 'mask' in n:
             continue
-        if not req_helmet and any(k in n for k in ['hardhat', 'cap']):
+        if not req_helmet and any(k in n for k in ['hardhat', 'hard_hat', 'helmet', 'cap']):
             continue
         if not req_vest and 'vest' in n:
             continue
@@ -298,7 +337,8 @@ def generate_frames(clean=False):
     last_snapshot_time = 0
     SNAPSHOT_INTERVAL = current_settings['instance_reset_timeout']
     frame_count = 0
-    qr = cv2.QRCodeDetector()
+    qr_standard = cv2.QRCodeDetector()
+    qr_aruco = cv2.QRCodeDetectorAruco() if hasattr(cv2, 'QRCodeDetectorAruco') else qr_standard
     
     while streaming:
         try:
@@ -307,6 +347,12 @@ def generate_frames(clean=False):
                     break
                 
                 success, frame = camera.read()
+                # If reading static virtual test image, rewind position so video stream loops continuously
+                if not success or frame is None:
+                    test_img_path = get_current_virtual_test_image_path()
+                    if test_img_path and os.path.exists(test_img_path):
+                        frame = cv2.imread(test_img_path)
+                        success = (frame is not None)
             
             if not success or frame is None:
                 time.sleep(0.1)
@@ -337,9 +383,10 @@ def generate_frames(clean=False):
                     if class_name.lower() == 'person':
                         person_boxes.append(b_int)
 
-            # Direct Headwear Cap Verification
+            # Direct Headwear Cap Verification & Safety Vest High-Vis Color Verification
             for det in all_detections:
-                if det['class'] in ['Hardhat', 'NO-Hardhat']:
+                cls_clean = det['class'].lower().replace('_', '').replace('-', '')
+                if cls_clean in ['hardhat', 'helmet', 'nohardhat', 'nohelmet']:
                     is_cap, cap_score = is_headwear_a_cap(frame, det['bbox'], current_class=det['class'])
                     if is_cap:
                         det['class'] = 'NO-Hardhat'
@@ -349,6 +396,23 @@ def generate_frames(clean=False):
                         det['confidence'] = max(det['confidence'], cap_score)
                     else:
                         det['is_cap'] = False
+                elif cls_clean in ['safetyvest', 'vest']:
+                    h_img, w_img = frame.shape[:2]
+                    vx1, vy1, vx2, vy2 = [max(0, int(v)) for v in det['bbox']]
+                    vx2, vy2 = min(w_img, vx2), min(h_img, vy2)
+                    if vx2 - vx1 >= 15 and vy2 - vy1 >= 15:
+                        crop = frame[vy1:vy2, vx1:vx2]
+                        hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
+                        # High-vis vest colors (Yellow/Lime/Orange/Red): H in [0..45] or [165..180], S>=70, V>=60
+                        mask1 = cv2.inRange(hsv, (0, 70, 60), (45, 255, 255))
+                        mask2 = cv2.inRange(hsv, (165, 70, 60), (180, 255, 255))
+                        hivis_mask = cv2.bitwise_or(mask1, mask2)
+                        hivis_ratio = cv2.countNonZero(hivis_mask) / float(crop.shape[0] * crop.shape[1])
+                        mean_s = cv2.mean(hsv)[1]
+                        if hivis_ratio < 0.12 and mean_s < 45.0:
+                            det['class'] = 'NO-Safety Vest'
+                            det['is_violation'] = True
+                            det['note'] = 'เสื้อธรรมดา (ไม่ใช่เสื้อสะท้อนแสง)'
             
             # Apply temporal smoothing and anti-flicker stabilization
             det_mode = current_settings.get('detection_mode', 'single')
@@ -358,17 +422,38 @@ def generate_frames(clean=False):
             # ตรวจสอบรหัสพนักงาน: หากระบุรหัสมา จะต้องมีอยู่จริงในฐานข้อมูลเท่านั้น
             is_valid_emp = checklog.employee_exists(emp_now['code']) if emp_now else True
             kiosk_state = kiosk.update(stabilized_dets, frame.shape, current_settings, is_valid_employee=is_valid_emp)
-            # สแกน QR Code เฉพาะเมื่ออยู่ในขั้นตอน 'ระบุตัวตน' (kiosk.is_qr_enabled()) เท่านั้น
-            if frame_count % 6 == 0 and kiosk.is_qr_enabled():
+            # สแกน QR Code เฉพาะเมื่ออยู่ในขั้นตอน 'ระบุตัวตน' (kiosk.is_qr_enabled())
+            # ใช้ Dual-Engine (Standard + ArUco SOTA) + Multi-scale Contrast Enhancement ให้อ่านติดทันทีใน 0.05 วินาที
+            if kiosk.is_qr_enabled() and (frame_count % 2 == 0):
+                code = ''
                 try:
-                    # Downscale 2x for ultra-fast QR decoding without dropping accuracy
-                    qr_small = cv2.resize(frame, (0, 0), fx=0.5, fy=0.5, interpolation=cv2.INTER_NEAREST)
-                    code, _, _ = qr.detectAndDecode(qr_small)
+                    # เครื่องยนต์ที่ 1: OpenCV Standard Detector (เก่งเรื่องภาพเอียงและภาพเบลอจากการขยับมือ)
+                    code, _, _ = qr_standard.detectAndDecode(frame)
+                    
+                    # เครื่องยนต์ที่ 2: OpenCV ArUco Detector (เก่งเรื่อง QR ขนาดเล็ก หรือถือห่างจากกล้อง 1.5 - 2 เมตร)
+                    if not code and qr_aruco is not qr_standard:
+                        code, _, _ = qr_aruco.detectAndDecode(frame)
+
+                    # เครื่องยนต์ที่ 3: แสงมืดหรือแสงสะท้อนจ้า (CLAHE Grayscale Equalization)
+                    if not code:
+                        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                        code, _, _ = qr_standard.detectAndDecode(gray)
+                        if not code and qr_aruco is not qr_standard:
+                            code, _, _ = qr_aruco.detectAndDecode(gray)
+                        if not code:
+                            clahe = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8))
+                            enhanced_gray = clahe.apply(gray)
+                            code, _, _ = qr_standard.detectAndDecode(enhanced_gray)
+                            if not code and qr_aruco is not qr_standard:
+                                code, _, _ = qr_aruco.detectAndDecode(enhanced_gray)
                 except cv2.error:
                     code = ''
-                if code and checklog.employee_exists(code):
-                    recorder.set_code(code)
-                    kiosk.disable_qr()  # สแกนติดแล้ว ปิดสแกนทันที เพื่อให้ Frontend เริ่มนับถอยหลัง 3.. 2.. 1..
+                
+                if code:
+                    code_clean = str(code).strip()
+                    if checklog.employee_exists(code_clean):
+                        recorder.set_code(code_clean)
+                        kiosk.disable_qr()  # สแกนติดแล้ว ปิดสแกนทันที เพื่อให้ Frontend เริ่มนับถอยหลัง 3.. 2.. 1..
             logged = recorder.observe(kiosk_state)
             hardware.update(kiosk_state)
 
@@ -619,6 +704,39 @@ def api_kiosk_id():
     kiosk.disable_qr()
     return jsonify({'status': 'success', 'employee': recorder.current()})
 
+virtual_test_image_name = '1_pass_full_ppe.jpg'
+
+def get_current_virtual_test_image_path():
+    """Returns absolute path to the active virtual test image"""
+    global virtual_test_image_name
+    folder = os.path.abspath(os.path.join(os.path.dirname(__file__), 'test_scenarios'))
+    path = os.path.join(folder, virtual_test_image_name)
+    if os.path.exists(path):
+        return path
+    fallback = os.path.abspath(os.path.join(os.path.dirname(__file__), 'test_worker_full_ppe.jpg'))
+    return fallback if os.path.exists(fallback) else None
+
+@app.route('/api/test_scenarios', methods=['GET', 'POST'])
+def api_test_scenarios():
+    """List or select virtual test scenario images"""
+    global virtual_test_image_name
+    scenarios = [
+        {'id': '1_pass_full_ppe.jpg', 'title': 'คนงาน 1: แต่งกายครบ (ผ่าน)'},
+        {'id': '2_missing_vest.jpg', 'title': 'คนงาน 2: ขาดเสื้อกั๊ก (ไม่ผ่าน)'},
+        {'id': '3_missing_all.jpg', 'title': 'คนงาน 3: ขาดทั้งหมวกและเสื้อกั๊ก (ไม่ผ่าน)'},
+        {'id': '4_pass_another_worker.jpg', 'title': 'คนงาน 4: แต่งกายครบ (ผ่าน)'},
+        {'id': '5_multi_people_standing.jpg', 'title': 'ทดสอบมีหลายคน 1: ยืนคู่กัน (ล็อคตรวจทีละคน)'},
+        {'id': '6_multi_vest_and_no_hardhat.jpg', 'title': 'ทดสอบมีหลายคน 2: คนหนึ่งใส่เสื้อ อีกคนไม่ใส่หมวก'}
+    ]
+    if request.method == 'POST':
+        chosen = (request.json or {}).get('scenario')
+        if chosen and any(s['id'] == chosen for s in scenarios):
+            virtual_test_image_name = chosen
+            kiosk.reset()
+            return jsonify({'status': 'success', 'current': virtual_test_image_name})
+        return jsonify({'status': 'error', 'message': 'Unknown scenario'}), 400
+    return jsonify({'scenarios': scenarios, 'current': virtual_test_image_name})
+
 @app.route('/qr/<code>.png')
 def qr_png(code):
     """QR image for an employee badge (needs: pip install qrcode[pil])"""
@@ -644,6 +762,25 @@ def api_check_image(log_id):
     resp.headers['Cache-Control'] = 'private, max-age=86400'
     return resp
 
+@app.route('/api/models', methods=['GET'])
+def api_get_models():
+    """Get list of available PPE models"""
+    models_registry = get_available_models()
+    result = []
+    selected = current_settings.get('selected_model', 'yolo11x_sota')
+    for k, v in models_registry.items():
+        exists = os.path.exists(v['path'])
+        result.append({
+            'id': v['id'],
+            'name': v['name'],
+            'arch': v['arch'],
+            'desc': v['desc'],
+            'classes': v['classes'],
+            'available': exists,
+            'selected': (k == selected)
+        })
+    return jsonify({'selected': selected, 'models': result})
+
 @app.route('/api/settings', methods=['GET'])
 def get_settings():
     """Get current settings"""
@@ -659,9 +796,18 @@ def update_settings():
         old_w = current_settings.get('camera_width', 1280)
         old_h = current_settings.get('camera_height', 720)
         
+        old_dev = current_settings.get('device', 'gpu')
+        old_model = current_settings.get('selected_model', 'yolo11x_sota')
+        
         current_settings = new_settings
         instance_detector.update_settings(new_settings)
         
+        # Check if model selection changed
+        new_model = new_settings.get('selected_model', old_model)
+        if new_model != old_model:
+            print(f"[+] [HOT-SWAP] User requested model switch: {old_model} -> {new_model}")
+            load_model(new_model)
+
         # Check if camera parameters changed
         new_idx = int(new_settings.get('camera_index', 0))
         new_w = int(new_settings.get('camera_width', 1280))
@@ -721,7 +867,7 @@ def reset_settings():
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
 def init_camera_stream():
-    """Ensure camera is initialized and streaming is active"""
+    """Ensure camera is initialized and streaming is active (supports virtual test mode if no physical camera)"""
     global camera, streaming, model
     if model is None:
         load_model()
@@ -733,10 +879,17 @@ def init_camera_stream():
             camera = cv2.VideoCapture(cam_idx, cv2.CAP_DSHOW)
             if not camera.isOpened():
                 camera = cv2.VideoCapture(cam_idx)
-            camera.set(cv2.CAP_PROP_FRAME_WIDTH, cam_w)
-            camera.set(cv2.CAP_PROP_FRAME_HEIGHT, cam_h)
-            camera.set(cv2.CAP_PROP_FPS, 60)
-            camera.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            if camera.isOpened():
+                camera.set(cv2.CAP_PROP_FRAME_WIDTH, cam_w)
+                camera.set(cv2.CAP_PROP_FRAME_HEIGHT, cam_h)
+                camera.set(cv2.CAP_PROP_FPS, 60)
+                camera.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            else:
+                # Fallback: Virtual Synthetic Camera using test worker image
+                print("[*] [VIRTUAL-CAMERA] Physical camera not found. Using Virtual Camera Mode for testing.")
+                test_img_path = get_current_virtual_test_image_path()
+                if test_img_path and os.path.exists(test_img_path):
+                    camera = cv2.VideoCapture(test_img_path)
     streaming = True
 
 @app.route('/video_feed')

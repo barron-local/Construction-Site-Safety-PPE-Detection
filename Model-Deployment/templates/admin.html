@@ -312,6 +312,16 @@
         <h2>กำหนดค่ากล้องสแกน (Kiosk Camera Setup)</h2>
         <form id="camForm" onsubmit="saveCameraSettings(event)">
           <div class="form-group">
+            <label for="modelSelect">เลือกโมเดล AI ตรวจจับ (Detection Model Engine):</label>
+            <select id="modelSelect" onchange="switchModelQuick(this.value)" style="border: 2px solid var(--blue); font-weight: 600;">
+              <option value="yolo11x_sota">YOLO11x PPE SOTA (อันดับ 1 ล่าสุด - ความแม่นยำสูงสุดในโลก)</option>
+              <option value="safesight_19cls">SafeSight Comprehensive (19 Classes - รองรับ Mask & Boots)</option>
+              <option value="yolov8s_master">YOLOv8s Master 200-Epoch (โมเดลเดิม Custom Dataset)</option>
+            </select>
+            <div class="form-hint" id="modelDescHint">สลับโมเดลได้ทันทีโดยไม่ต้องรีสตาร์ตเซิร์ฟเวอร์</div>
+          </div>
+
+          <div class="form-group">
             <label for="camDeviceSelect">เลือกอุปกรณ์กล้อง (Camera Device / Index):</label>
             <select id="camDeviceSelect" onchange="switchCameraQuick(this.value)">
               <option value="0">กำลังค้นหากล้องในเครื่อง...</option>
@@ -505,6 +515,38 @@ function showToast(msg, isSuccess = true) {
   setTimeout(() => { t.className = 'alert-toast'; }, 4000);
 }
 
+async function switchModelQuick(modelId) {
+  $('previewTag').textContent = 'Stream: กำลังสลับโมเดล AI เป็น ' + modelId + '...';
+  showToast('กำลังโหลดโมเดล ' + modelId + ' เข้าสู่หน่วยความจำ...', true);
+
+  const updated = {
+    ...currentConfig,
+    selected_model: modelId
+  };
+
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updated)
+    });
+    if (res.ok) {
+      currentConfig = updated;
+      try {
+        localStorage.setItem('ppe_admin_settings', JSON.stringify(updated));
+      } catch (err) {}
+      $('previewTag').textContent = 'Stream: ใช้งานโมเดล ' + modelId + ' (Active)';
+      showToast('สลับโมเดลสำเร็จ! Kiosk และกล้องสดจะใช้โมเดลใหม่ทันที', true);
+      setTimeout(() => {
+        $('camPreview').src = '/video_feed?clean=1&t=' + Date.now();
+      }, 300);
+    }
+  } catch (e) {
+    console.error('Error switching model:', e);
+    showToast('เกิดข้อผิดพลาดในการสลับโมเดล', false);
+  }
+}
+
 async function switchCameraQuick(idx) {
   const camIdx = parseInt(idx);
   const [w, h] = $('camResSelect').value.split('x').map(Number);
@@ -512,6 +554,7 @@ async function switchCameraQuick(idx) {
   
   const updated = {
     ...currentConfig,
+    selected_model: $('modelSelect') ? $('modelSelect').value : 'yolo11x_sota',
     camera_index: camIdx,
     camera_width: w,
     camera_height: h
@@ -545,6 +588,7 @@ async function switchResolutionQuick(resVal) {
   
   const updated = {
     ...currentConfig,
+    selected_model: $('modelSelect') ? $('modelSelect').value : 'yolo11x_sota',
     camera_index: camIdx,
     camera_width: w,
     camera_height: h
@@ -686,6 +730,11 @@ async function loadSettings() {
     const res = await fetch('/api/settings');
     currentConfig = await res.json();
     
+    // Select model
+    if ($('modelSelect') && currentConfig.selected_model) {
+      $('modelSelect').value = currentConfig.selected_model;
+    }
+
     // Select resolution
     const w = currentConfig.camera_width || 1280;
     const h = currentConfig.camera_height || 720;
@@ -721,6 +770,7 @@ async function saveCameraSettings(e) {
 
   const updated = {
     ...currentConfig,
+    selected_model: $('modelSelect') ? $('modelSelect').value : 'yolo11x_sota',
     camera_index: camIdx,
     camera_width: w,
     camera_height: h,

@@ -17,11 +17,11 @@ DEFAULTS = dict(
     leave_seconds=2.0,       # ไม่เห็นคนกี่วินาทีถึงกลับไปรอคนถัดไป
     enter_seconds=0.6,       # ต้องเห็นคนต่อเนื่องกี่วินาทีถึงเริ่มตรวจ
     lost_grace=1.0,          # คนหายจากภาพชั่วคราวได้กี่วินาที
-    min_ratio=0.5,           # ต้องเห็นอุปกรณ์ในกี่ส่วนของเฟรมถึงนับว่าใส่
-    conf_min=0.5,            # ความมั่นใจขั้นต่ำของอุปกรณ์
-    person_conf_min=0.5,
-    min_person_height=0.35,  # คนต้องสูงอย่างน้อยกี่ส่วนของภาพ (ไกลเกินไม่ตรวจ)
-    min_frames=3,
+    min_ratio=0.40,          # ต้องเห็นอุปกรณ์ในกี่ส่วนของเฟรมถึงนับว่าใส่ (ลดเหลือ 0.40 เพื่อรองรับ motion blur และมุมเอียงของกล้องจริง)
+    conf_min=0.40,           # ความมั่นใจขั้นต่ำของอุปกรณ์ในสตรีมสด
+    person_conf_min=0.45,
+    min_person_height=0.30,  # คนต้องสูงอย่างน้อยกี่ส่วนของภาพ (ไกลเกินไม่ตรวจ)
+    min_frames=5,            # ต้องตรวจอย่างน้อย 5 เฟรมเพื่อเสถียรภาพสูงสุด
 )
 
 
@@ -84,6 +84,8 @@ class KioskSession:
         self.start = None
         self.pos = {k: 0 for k in ORDER}
         self.neg = {k: 0 for k in ORDER}
+        self.pos_conf_sum = {k: 0.0 for k in ORDER}
+        self.neg_conf_sum = {k: 0.0 for k in ORDER}
 
     def _go(self, state, now):
         self.state = state
@@ -116,26 +118,70 @@ class KioskSession:
 
     def _tally(self, dets, subject, cfg):
         x1, y1, x2, y2 = subject['bbox']
-        mx, my = (x2 - x1) * 0.1, (y2 - y1) * 0.1
+        pw = x2 - x1
+        ph = y2 - y1
+        head_box = [x1 - 0.05 * pw, y1 - 0.15 * ph, x2 + 0.05 * pw, y1 + 0.38 * ph]
+        torso_box = [x1 - 0.05 * pw, y1 + 0.15 * ph, x2 + 0.05 * pw, y1 + 0.85 * ph]
+
         pos, neg = set(), set()
+        pos_confs, neg_confs = {}, {}
         for d in dets:
             item, is_neg = classify(d['class'])
             if not item or d['confidence'] < cfg['conf_min']:
                 continue
             bx1, by1, bx2, by2 = d['bbox']
             cx, cy = (bx1 + bx2) / 2, (by1 + by2) / 2
-            if x1 - mx <= cx <= x2 + mx and y1 - my <= cy <= y2 + my:
-                (neg if is_neg else pos).add(item)
+            c_conf = float(d['confidence'])
+            
+            # Match anatomically to subject's body parts:
+            matched = False
+            if item == 'helmet':
+                if head_box[0] <= cx <= head_box[2] and head_box[1] <= cy <= head_box[3]:
+                    matched = True
+            elif item == 'vest':
+                if torso_box[0] <= cx <= torso_box[2] and torso_box[1] <= cy <= torso_box[3]:
+                    matched = True
+            elif item == 'mask':
+                if head_box[0] <= cx <= head_box[2] and head_box[1] <= cy <= head_box[3]:
+                    matched = True
+            else:
+                if x1 <= cx <= x2 and y1 <= cy <= y2:
+                    matched = True
+
+            if matched:
+                if is_neg:
+                    neg.add(item)
+                    neg_confs[item] = max(neg_confs.get(item, 0.0), c_conf)
+                else:
+                    pos.add(item)
+                    pos_confs[item] = max(pos_confs.get(item, 0.0), c_conf)
+
         self.total += 1
         for i in pos:
             self.pos[i] += 1
+            self.pos_conf_sum[i] += pos_confs[i]
         for i in neg:
             self.neg[i] += 1
+            self.neg_conf_sum[i] += neg_confs[i]
 
     def _worn(self, item, cfg):
-        return (self.total > 0
-                and self.pos[item] / self.total >= cfg['min_ratio']
-                and self.pos[item] > self.neg[item])
+        if self.total == 0:
+            return False
+        pos_cnt = self.pos[item]
+        neg_cnt = self.neg[item]
+        ratio = pos_cnt / self.total
+        
+        # Multi-frame voting logic:
+        # 1. Standard ratio passing threshold (>= min_ratio, e.g. 0.40) and positive votes beat negative votes
+        # 2. Or high confidence positive consensus (worker is clearly wearing item across multiple stable frames)
+        pos_weight = self.pos_conf_sum[item]
+        neg_weight = self.neg_conf_sum[item]
+        
+        if pos_cnt > neg_cnt and ratio >= cfg['min_ratio']:
+            return True
+        if pos_weight > neg_weight * 1.3 and ratio >= (cfg['min_ratio'] * 0.75):
+            return True
+        return False
 
     def _finish(self, required, cfg, now, is_valid_employee=True):
         self.result = {i: ('ok' if self._worn(i, cfg) else 'missing') for i in required}

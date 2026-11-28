@@ -23,13 +23,49 @@
   main { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; min-height: 0; }
   @media (max-aspect-ratio: 1/1) { main { grid-template-columns: 1fr; grid-template-rows: 1fr auto 1fr; } }
 
-  .camera { position: relative; background: #000; min-height: 0; }
+  .camera { grid-column: 1; position: relative; background: #000; min-height: 0; }
   .camera img { width: 100%; height: 100%; object-fit: contain; display: block; }
   .camera-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     padding: 2rem; text-align: center; font-size: 1.5rem; background: rgba(0,0,0,.8); }
   [hidden] { display: none !important; }
 
-  .sign { display: flex; flex-direction: column; justify-content: center; gap: 1.25rem;
+  .test-scenario-pill {
+    position: absolute;
+    top: 1rem;
+    left: 1rem;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    padding: .35rem .75rem;
+    border-radius: 20px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+    z-index: 10;
+  }
+  .test-pill-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #38bdf8;
+    box-shadow: 0 0 8px #38bdf8;
+  }
+  .test-scenario-pill select {
+    background: transparent;
+    color: #f1f5f9;
+    border: none;
+    font-size: .8rem;
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+  }
+  .test-scenario-pill select option {
+    background: #1e293b;
+    color: #fff;
+  }
+
+  .sign { grid-column: 3; display: flex; flex-direction: column; justify-content: center; gap: 1.25rem;
     padding: clamp(1.5rem, 4vmin, 4rem); background: var(--graphite); color: var(--white);
     transition: background-color .25s; }
   body[data-state="ready"] .sign { background: #16222f; color: var(--white); }
@@ -53,10 +89,18 @@
   body[data-state="ready"] .action-btn { background: #2563eb; }
   body[data-state="badge"] .action-btn { background: #059669; }
 
-  .bar { height: 14px; background: rgba(0,0,0,.2); border-radius: 7px; overflow: hidden; visibility: hidden; }
+  .bar { height: 14px; background: rgba(0,0,0,.25); border-radius: 7px; overflow: hidden; visibility: hidden; }
   body[data-state="checking"] .bar, body[data-state="countdown"] .bar { visibility: visible; }
-  .bar i { display: block; height: 100%; width: 0; background: var(--black); transition: width .25s linear; }
-  body[data-state="countdown"] .bar i { background: var(--white); }
+  .bar i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--black);
+    will-change: width;
+  }
+  body[data-state="countdown"] .bar i {
+    background: var(--white);
+  }
 
   .checklist { list-style: none; padding: 0; display: grid; gap: .6rem; }
   .checklist li { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline;
@@ -65,12 +109,140 @@
   .checklist li[data-s="missing"] { background: var(--white); color: var(--red); font-weight: 800; }
   .checklist li[data-s="ok"] { font-weight: 700; }
 
-  footer { display: flex; gap: 1.5rem; align-items: center; padding: .5rem 1rem; font-size: .9rem; color: #aab; background: var(--black); }
-  footer a, footer button { color: inherit; background: none; border: 0; font: inherit; cursor: pointer; text-decoration: underline; }
-  footer a:focus-visible, footer button:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+  footer {
+    display: flex;
+    gap: 1.25rem;
+    align-items: center;
+    padding: .6rem 1.25rem;
+    font-size: .88rem;
+    color: #94a3b8;
+    background: #0b0f17;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
   footer .grow { flex: 1; }
-  footer input { width: 9rem; padding: .2rem .5rem; font: inherit; color: #fff; background: #1b1f24; border: 1px solid #556; border-radius: 6px; }
-  footer input::placeholder { color: #aab; }
+  .hw-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    font-size: .82rem;
+    color: #64748b;
+  }
+  .hw-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #475569;
+    display: inline-block;
+  }
+  .hw-indicator.online { background: #10b981; box-shadow: 0 0 8px rgba(16,185,129,0.5); }
+  .emp-input-group {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 9px;
+    padding: 3px 3px 3px 11px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.05);
+    transition: all .2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .emp-input-group:focus-within {
+    border-color: #38bdf8;
+    background: rgba(15, 23, 42, 0.95);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18), 0 4px 12px rgba(0, 0, 0, 0.35);
+  }
+  .emp-input-group.shake-err {
+    animation: empShake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    border-color: #f43f5e;
+    box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.2);
+  }
+  @keyframes empShake {
+    10%, 90% { transform: translate3d(-1px, 0, 0); }
+    20%, 80% { transform: translate3d(2px, 0, 0); }
+    30%, 50%, 70% { transform: translate3d(-3px, 0, 0); }
+    40%, 60% { transform: translate3d(3px, 0, 0); }
+  }
+  .emp-input-icon {
+    color: #64748b;
+    margin-right: 7px;
+    display: flex;
+    align-items: center;
+    transition: color .2s;
+  }
+  .emp-input-group:focus-within .emp-input-icon {
+    color: #38bdf8;
+  }
+  .emp-input-icon svg { width: 15px; height: 15px; }
+  .emp-input-group input {
+    width: 9.8rem;
+    padding: .35rem .25rem;
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
+    font-size: .88rem;
+    font-weight: 500;
+    color: #f8fafc;
+    background: transparent;
+    border: none;
+    outline: none;
+    letter-spacing: .03em;
+  }
+  .emp-input-group input::placeholder { color: #64748b; font-size: .82rem; }
+  .emp-btn-submit {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .35rem .75rem;
+    font-family: inherit;
+    font-size: .82rem;
+    font-weight: 600;
+    letter-spacing: .01em;
+    color: #fff;
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    transition: all .15s ease;
+  }
+  .emp-btn-submit:hover {
+    background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transform: translateY(-0.5px);
+  }
+  .emp-btn-submit:active {
+    transform: translateY(0.5px) scale(0.98);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
+  .emp-btn-submit.btn-success {
+    background: linear-gradient(180deg, #10b981 0%, #059669 100%) !important;
+    border-color: #34d399 !important;
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.5) !important;
+  }
+  .emp-enter-badge {
+    font-size: .68rem;
+    color: rgba(255, 255, 255, 0.7);
+    background: rgba(255, 255, 255, 0.15);
+    padding: 1px 4px;
+    border-radius: 3px;
+    margin-left: 2px;
+    font-family: monospace;
+    font-weight: 700;
+  }
+  .fs-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .35rem .65rem;
+    font: inherit;
+    font-size: .82rem;
+    color: #94a3b8;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: color .15s, background .15s, border-color .15s;
+  }
+  .fs-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.2); }
+  .fs-btn svg { width: 14px; height: 14px; }
 
   /* Sidetab: Passed History (Enterprise Minimal Compact) */
   .last-pass-card {
@@ -280,6 +452,89 @@
     margin-top: .25rem;
   }
 
+  /* Futuristic Laser QR Viewfinder HUD */
+  .qr-hud-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 10;
+    animation: fadeInHud 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  @keyframes fadeInHud {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .qr-target-box {
+    position: relative;
+    width: clamp(200px, 32vw, 320px);
+    height: clamp(200px, 32vw, 320px);
+    background: radial-gradient(circle, rgba(56, 189, 248, 0.05) 0%, rgba(15, 23, 42, 0) 75%);
+    border: 1px dashed rgba(56, 189, 248, 0.4);
+    border-radius: 18px;
+    box-shadow: 0 0 35px rgba(56, 189, 248, 0.15), inset 0 0 25px rgba(56, 189, 248, 0.08);
+  }
+  .qr-corner {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border-color: #38bdf8;
+    border-style: solid;
+    filter: drop-shadow(0 0 6px #38bdf8);
+  }
+  .qr-corner.top-left { top: -2px; left: -2px; border-width: 4px 0 0 4px; border-top-left-radius: 12px; }
+  .qr-corner.top-right { top: -2px; right: -2px; border-width: 4px 4px 0 0; border-top-right-radius: 12px; }
+  .qr-corner.bottom-left { bottom: -2px; left: -2px; border-width: 0 0 4px 4px; border-bottom-left-radius: 12px; }
+  .qr-corner.bottom-right { bottom: -2px; right: -2px; border-width: 0 4px 4px 0; border-bottom-right-radius: 12px; }
+  
+  .qr-laser-line {
+    position: absolute;
+    left: 4%;
+    right: 4%;
+    height: 3px;
+    background: linear-gradient(90deg, rgba(56, 189, 248, 0) 0%, #38bdf8 50%, rgba(56, 189, 248, 0) 100%);
+    box-shadow: 0 0 15px 3px #38bdf8, 0 0 25px 6px rgba(56, 189, 248, 0.5);
+    border-radius: 999px;
+    animation: scanLaser 2.2s ease-in-out infinite alternate;
+  }
+  @keyframes scanLaser {
+    0% { top: 6%; opacity: 0.8; }
+    50% { opacity: 1; }
+    100% { top: 92%; opacity: 0.8; }
+  }
+  .qr-hud-label {
+    position: absolute;
+    bottom: -48px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    padding: .35rem .95rem;
+    font-size: .88rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    color: #e0f2fe;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 999px;
+    white-space: nowrap;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4), 0 0 12px rgba(56, 189, 248, 0.2);
+    backdrop-filter: blur(8px);
+  }
+  .qr-hud-label svg {
+    width: 16px;
+    height: 16px;
+    color: #38bdf8;
+    animation: pulseIcon 1.5s infinite;
+  }
+  @keyframes pulseIcon {
+    0%, 100% { transform: scale(1); opacity: 0.9; }
+    50% { transform: scale(1.15); opacity: 1; filter: drop-shadow(0 0 4px #38bdf8); }
+  }
+
   @media (prefers-reduced-motion: reduce) { .sign, .bar i { transition: none; } }
 </style>
 </head>
@@ -288,6 +543,31 @@
   <section class="camera">
     <img id="feed" alt="ภาพจากกล้อง">
     <div class="camera-msg" id="camMsg" hidden>ไม่ได้รับภาพจากกล้อง ตรวจสอบสิทธิ์กล้องและสายต่อ ระบบกำลังลองเชื่อมต่อใหม่</div>
+    <!-- Virtual Camera Scenario Selector -->
+    <div class="test-scenario-pill" id="scenarioPill">
+      <span class="test-pill-dot"></span>
+      <select id="scenarioSelect" title="เลือกรูปทดสอบจำลอง"></select>
+    </div>
+
+    <!-- Futuristic Laser QR Viewfinder HUD (Visible only during 'badge' identification step) -->
+    <div class="qr-hud-overlay" id="qrHudOverlay" hidden>
+      <div class="qr-target-box">
+        <div class="qr-corner top-left"></div>
+        <div class="qr-corner top-right"></div>
+        <div class="qr-corner bottom-left"></div>
+        <div class="qr-corner bottom-right"></div>
+        <div class="qr-laser-line"></div>
+        <div class="qr-hud-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7"></rect>
+            <rect x="14" y="3" width="7" height="7"></rect>
+            <rect x="14" y="14" width="7" height="7"></rect>
+            <rect x="3" y="14" width="7" height="7"></rect>
+          </svg>
+          <span>วางบัตร QR Code ในกรอบนี้</span>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- Sidetab: Attached directly to the left of .sign -->
@@ -310,14 +590,29 @@
   </section>
 </main>
 <footer>
-  <span id="hw">ไมโครคอนโทรลเลอร์: -</span>
+  <div class="hw-badge">
+    <span class="hw-indicator" id="hwDot"></span>
+    <span id="hw">ไมโครคอนโทรลเลอร์: กำลังตรวจสอบ...</span>
+  </div>
   <span class="grow"></span>
-  <label>รหัสพนักงาน <input id="emp" type="text" autocomplete="off" maxlength="32"></label>
-  <button id="empOk" type="button">ตกลง</button>
-  <a href="/admin">จัดการระบบ (Admin)</a>
-  <a href="/changelog">ประวัติอัปเดต</a>
-  <a href="/">แดชบอร์ด</a>
-  <button id="fs" type="button">เต็มจอ</button>
+  <div class="emp-input-group" id="empGroup" hidden>
+    <span class="emp-input-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+        <circle cx="12" cy="7" r="4"></circle>
+      </svg>
+    </span>
+    <input id="emp" type="text" autocomplete="off" maxlength="32" placeholder="ระบุรหัสพนักงาน...">
+    <button id="empOk" class="emp-btn-submit" type="button">
+      <span id="empBtnLabel">ยืนยัน</span>
+    </button>
+  </div>
+  <button id="fs" class="fs-btn" type="button" title="สลับโหมดเต็มจอ">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+    </svg>
+    เต็มจอ
+  </button>
 </footer>
 
 <!-- Modal: Full Image View -->
@@ -343,6 +638,49 @@ let countdownTimer = null;
 let lastServerState = 'idle';
 let currentEmployee = null;
 
+let checkingAnimTimer = null;
+
+let currentCheckingSec = 4;
+
+function startContinuousCheckingBar() {
+  if (checkingAnimTimer) clearInterval(checkingAnimTimer);
+  const bar = $('barFill');
+  if (!bar) return;
+  
+  // Set to 0% with no transition so it starts fresh instantly
+  bar.style.transition = 'none';
+  bar.style.width = '0%';
+  void bar.offsetWidth; // Force browser DOM reflow
+  
+  // Smooth GPU hardware accelerated 4s linear animation
+  bar.style.transition = 'width 4s linear';
+  bar.style.width = '100%';
+  
+  currentCheckingSec = 4;
+  checkingAnimTimer = setInterval(() => {
+    currentCheckingSec--;
+    const detailEl = $('detail');
+    if (detailEl && window.lastKioskState && window.lastKioskState.state === 'checking') {
+      if (currentCheckingSec <= 0) {
+        detailEl.textContent = 'กำลังประมวลผล...';
+      } else {
+        detailEl.textContent = 'ยืนนิ่ง ๆ อีก ' + currentCheckingSec + ' วินาที';
+      }
+    }
+    if (currentCheckingSec <= 0) {
+      clearInterval(checkingAnimTimer);
+      checkingAnimTimer = null;
+    }
+  }, 1000);
+}
+
+function stopContinuousCheckingBar() {
+  if (checkingAnimTimer) {
+    clearInterval(checkingAnimTimer);
+    checkingAnimTimer = null;
+  }
+}
+
 async function startFeed() {
   try { await fetch('/start_stream', { method: 'POST' }); } catch (e) {}
   $('feed').src = '/video_feed?clean=1&t=' + Date.now();
@@ -354,12 +692,32 @@ function startCountdown() {
   countdownVal = 3;
   if (countdownTimer) clearInterval(countdownTimer);
   
+  // Set initial bar to 0% with no transition so it starts cleanly
+  const bar = $('barFill');
+  if (bar) {
+    bar.style.transition = 'none';
+    bar.style.width = '0%';
+    // Force DOM reflow then smoothly animate across the full 3 seconds
+    void bar.offsetWidth;
+    bar.style.transition = 'width 3s linear';
+    bar.style.width = '100%';
+  }
+  
   countdownTimer = setInterval(async () => {
     countdownVal--;
     if (countdownVal <= 0) {
       clearInterval(countdownTimer);
       countdownTimer = null;
       uiStep = 'checking'; // Move to checking step explicitly
+      // Reset progress interpolation so checking bar starts cleanly from 0%
+      currentDisplayProgress = 0;
+      lastKnownServerProgress = 0;
+      lastProgressServerTime = performance.now();
+      const bar = $('barFill');
+      if (bar) {
+        bar.style.transition = 'none';
+        bar.style.width = '0%';
+      }
       // Trigger backend checking session
       try { 
         await fetch('/api/kiosk_trigger', { method: 'POST' }); 
@@ -397,13 +755,28 @@ function render(s) {
   // State transition tracking from server
   if (s.state === 'pass' || s.state === 'fail') {
     uiStep = 'server';
+    stopContinuousCheckingBar();
+    const bar = $('barFill');
+    if (bar) {
+      bar.style.transition = 'width 0.2s ease-out';
+      bar.style.width = '100%';
+    }
   } else if (s.state === 'checking') {
     uiStep = 'server';
+    if (lastServerState !== 'checking') {
+      startContinuousCheckingBar();
+    }
   } else if (s.state === 'idle') {
+    stopContinuousCheckingBar();
     // Idle state: only revert to 'ready' if we were showing previous pass/fail result
     if (lastServerState === 'pass' || lastServerState === 'fail') {
       uiStep = 'ready';
       currentEmployee = null;
+      const bar = $('barFill');
+      if (bar) {
+        bar.style.transition = 'none';
+        bar.style.width = '0%';
+      }
     }
   }
   lastServerState = s.state;
@@ -444,7 +817,11 @@ function render(s) {
     btn.hidden = true;
   } else if (s.state === 'checking') {
     verdict = 'กำลังตรวจ';
-    detail = 'ยืนนิ่ง ๆ อีก ' + s.seconds_left + ' วินาที';
+    if (currentCheckingSec <= 0) {
+      detail = 'กำลังประมวลผล...';
+    } else {
+      detail = 'ยืนนิ่ง ๆ อีก ' + currentCheckingSec + ' วินาที';
+    }
     whoText = empDisplay ? ('พนักงาน: ' + empDisplay) : 'กำลังตรวจ PPE...';
     btn.hidden = true;
   } else if (s.state === 'pass') {
@@ -474,10 +851,19 @@ function render(s) {
   $('detail').textContent = detail;
   $('who').textContent = whoText;
 
-  if (uiStep === 'countdown') {
-    $('barFill').style.width = ((4 - countdownVal) / 3 * 100) + '%';
-  } else {
-    $('barFill').style.width = (s.progress * 100) + '%';
+  // Show employee input ONLY when in 'badge' step (ระบุตัวตน)
+  const empGroup = $('empGroup');
+  if (empGroup) {
+    empGroup.hidden = (uiStep !== 'badge');
+    if (uiStep === 'badge') {
+      setTimeout(() => $('emp') && $('emp').focus(), 50);
+    }
+  }
+
+  // Show Futuristic QR Laser Viewfinder HUD ONLY when in 'badge' step
+  const qrOverlay = $('qrHudOverlay');
+  if (qrOverlay) {
+    qrOverlay.hidden = (uiStep !== 'badge');
   }
 
   const checklistHtml = s.required.map(k => {
@@ -489,8 +875,14 @@ function render(s) {
   }
 
   const hw = s.hardware || {};
-  $('hw').textContent = 'ไมโครคอนโทรลเลอร์: ' +
-    (hw.connected ? 'เชื่อมต่อแล้ว (' + hw.port + ')' : hw.pyserial === false ? 'ยังไม่ได้ติดตั้ง pyserial' : 'ไม่พบบอร์ด');
+  if (hw.pyserial === false) {
+    console.warn('[HardwareLink] pyserial is not installed on server. Microcontroller connection is disabled.');
+  }
+  $('hw').textContent = hw.connected ? ('เชื่อมต่อ ' + hw.port) : 'ออฟไลน์';
+  const hwDot = $('hwDot');
+  if (hwDot) {
+    hwDot.className = 'hw-indicator' + (hw.connected ? ' online' : '');
+  }
 
   // Update Passed Employee History (single or list mode based on pass_history_mode)
   const passMode = s.pass_history_mode || 'latest';
@@ -508,8 +900,12 @@ function render(s) {
       if (cached) {
         const parsed = JSON.parse(cached);
         renderPassHistory(parsed.mode || passMode, parsed.list || []);
+      } else {
+        renderPassHistory(passMode, []);
       }
-    } catch (e) {}
+    } catch (e) {
+      renderPassHistory(passMode, []);
+    }
   }
 }
 
@@ -617,19 +1013,43 @@ async function poll() {
 async function sendId() {
   const code = $('emp').value.trim();
   if (!code) return;
+  const btn = $('empOk');
+  const label = $('empBtnLabel');
+  const group = $('empGroup');
+  
   const r = await fetch('/api/kiosk_id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
   const data = await r.json();
-  $('emp').value = '';
-  $('emp').placeholder = r.ok ? '' : data.message;
+  
   if (r.ok) {
+    if (group) group.classList.remove('shake-err');
+    $('emp').value = '';
+    $('emp').placeholder = 'ระบุรหัสพนักงาน...';
     if (data.employee) {
       currentEmployee = data.employee;
     }
     startCountdown();
+  } else {
+    if (group) {
+      group.classList.remove('shake-err');
+      void group.offsetWidth; // trigger reflow for replay animation
+      group.classList.add('shake-err');
+      setTimeout(() => group.classList.remove('shake-err'), 800);
+    }
+    $('emp').value = '';
+    $('emp').placeholder = data.message || 'ไม่พบรหัส';
+    setTimeout(() => {
+      if ($('emp') && $('emp').placeholder !== 'ระบุรหัสพนักงาน...') {
+        $('emp').placeholder = 'ระบุรหัสพนักงาน...';
+      }
+    }, 2500);
   }
 }
 $('empOk').addEventListener('click', sendId);
 $('emp').addEventListener('keydown', ev => { if (ev.key === 'Enter') sendId(); });
+$('emp').addEventListener('input', () => {
+  const group = $('empGroup');
+  if (group) group.classList.remove('shake-err');
+});
 $('emp').focus();
 
 $('feed').addEventListener('error', () => setTimeout(startFeed, 2000));
@@ -654,7 +1074,30 @@ document.addEventListener('keydown', e => {
   }
 });
 
+async function loadTestScenarios() {
+  try {
+    const res = await fetch('/api/test_scenarios');
+    if (!res.ok) return;
+    const data = await res.json();
+    const select = $('scenarioSelect');
+    if (!select || !data.scenarios) return;
+    select.innerHTML = data.scenarios.map(sc => 
+      `<option value="${sc.id}" ${sc.id === data.current ? 'selected' : ''}>${sc.title}</option>`
+    ).join('');
+    select.onchange = async () => {
+      await fetch('/api/test_scenarios', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scenario: select.value })
+      });
+      // Refresh video feed to show the new scenario immediately
+      startFeed();
+    };
+  } catch (e) {}
+}
+
 fetch('/api/kiosk_reset', { method: 'POST' }).catch(() => {});
+loadTestScenarios();
 startFeed();
 setInterval(poll, 250);
 poll();

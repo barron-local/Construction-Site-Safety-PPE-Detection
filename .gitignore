@@ -15,3 +15,7 @@ Model-Testing/*.png
 New-Training-Images/annotated_previews/
 runs/
 Model-Training/Dataset/finetune_workspace/
+*.zip
+*.pt
+Model-Training/Outputs/runs/detect/pretrained_models/
+
