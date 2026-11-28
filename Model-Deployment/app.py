@@ -58,13 +58,17 @@ DEFAULT_SETTINGS = {
 
 def load_settings():
     """Load settings from file or return defaults"""
+    cfg = DEFAULT_SETTINGS.copy()
     try:
         if os.path.exists(SETTINGS_FILE):
             with open(SETTINGS_FILE, 'r') as f:
-                return json.load(f)
+                saved = json.load(f)
+                if isinstance(saved, dict):
+                    cfg.update(saved)
+                    return cfg
     except Exception as e:
         print(f"Error loading settings: {e}")
-    return DEFAULT_SETTINGS.copy()
+    return cfg
 
 def save_settings_to_file(settings):
     """Save settings to file"""
@@ -404,9 +408,9 @@ def generate_frames(clean=False):
     global camera, streaming, model, current_settings
     
     last_alert_time = 0
-    ALERT_COOLDOWN = current_settings['non_compliance_delay']
+    ALERT_COOLDOWN = current_settings.get('non_compliance_delay', 3)
     last_snapshot_time = 0
-    SNAPSHOT_INTERVAL = current_settings['instance_reset_timeout']
+    SNAPSHOT_INTERVAL = current_settings.get('instance_reset_timeout', 5)
     frame_count = 0
     qr_standard = cv2.QRCodeDetector()
     qr_aruco = cv2.QRCodeDetectorAruco() if hasattr(cv2, 'QRCodeDetectorAruco') else qr_standard
