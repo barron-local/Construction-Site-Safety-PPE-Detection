@@ -418,16 +418,24 @@ def generate_frames(clean=False):
     while streaming:
         try:
             with stream_lock:
-                if camera is None or not camera.isOpened():
-                    break
-                
-                success, frame = camera.read()
-                # If reading static virtual test image, rewind position so video stream loops continuously
-                if not success or frame is None:
+                # If virtual test scenario is enabled in Admin settings, bypass physical webcam and read scenario image directly
+                if current_settings.get('show_test_scenarios', False):
                     test_img_path = get_current_virtual_test_image_path()
                     if test_img_path and os.path.exists(test_img_path):
                         frame = cv2.imread(test_img_path)
                         success = (frame is not None)
+                    else:
+                        success = False
+                else:
+                    if camera is None or not camera.isOpened():
+                        break
+                    success, frame = camera.read()
+                    # If reading static virtual test image fallback, rewind position so video stream loops continuously
+                    if not success or frame is None:
+                        test_img_path = get_current_virtual_test_image_path()
+                        if test_img_path and os.path.exists(test_img_path):
+                            frame = cv2.imread(test_img_path)
+                            success = (frame is not None)
             
             if not success or frame is None:
                 time.sleep(0.1)
@@ -813,6 +821,7 @@ def api_test_scenarios():
         if chosen and any(s['id'] == chosen for s in scenarios):
             virtual_test_image_name = chosen
             kiosk.reset()
+            ppe_stabilizer.reset()
             return jsonify({'status': 'success', 'current': virtual_test_image_name})
         return jsonify({'status': 'error', 'message': 'Unknown scenario'}), 400
     return jsonify({'scenarios': scenarios, 'current': virtual_test_image_name})
