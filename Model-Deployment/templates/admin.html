@@ -654,7 +654,7 @@
             <th>ชื่อ</th>
             <th>QR Code สำหรับติดบัตร</th>
             <th>ประวัติการตรวจ</th>
-            <th style="width:70px; text-align:center;">การจัดการ</th>
+            <th style="width:110px; text-align:center;">การจัดการ</th>
           </tr>
         </thead>
         <tbody id="emps"></tbody>
@@ -906,6 +906,53 @@
     <div class="modal-actions" style="justify-content: flex-end;">
       <button id="empHistoryCloseBtn" type="button" style="background:#e2e8f0; color:#334155; font-weight:600; padding:0.5rem 1.25rem; border-radius:6px; cursor:pointer;">ปิดหน้าต่าง</button>
     </div>
+  </div>
+</div>
+
+<!-- Modal: Edit Employee Information -->
+<div id="editEmpModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width: 460px; text-align: left; padding: 1.75rem;">
+    <button id="editEmpClose" class="modal-close" type="button" title="ปิดหน้าต่าง">&times;</button>
+    <div class="modal-title" style="margin:0 0 1.25rem 0; font-size:1.15rem; font-weight:700; color:#1e293b;">
+      แก้ไขข้อมูลพนักงาน
+    </div>
+    <form id="editEmpForm" onsubmit="submitEditEmployee(event)">
+      <input type="hidden" id="editEmpOldCode">
+      
+      <!-- Photo edit & preview -->
+      <div style="display:flex; align-items:center; gap:16px; margin-bottom:1.25rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px;">
+        <div id="editEmpPhotoWrap" style="width:64px; height:64px; border-radius:50%; background:#fff; border:2px solid #cbd5e1; overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+          <img id="editEmpPhotoImg" src="" alt="Profile" style="width:100%; height:100%; object-fit:cover;">
+        </div>
+        <div style="flex:1;">
+          <label style="font-size:0.82rem; font-weight:600; color:#334155; display:block; margin-bottom:4px;">เปลี่ยนรูปโปรไฟล์:</label>
+          <input type="file" id="editEmpPhotoInput" accept="image/*" onchange="previewEditEmpPhoto(this)" style="font-size:0.75rem; color:#64748b; width:100%;">
+          <div style="margin-top:4px;">
+            <label style="font-size:0.75rem; color:#ef4444; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+              <input type="checkbox" id="editEmpRemovePhoto" onchange="toggleRemovePhoto(this.checked)"> ใช้รูปเริ่มต้น (ลบรูปปัจจุบัน)
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:1rem;">
+        <label for="editEmpCode" style="font-size:0.85rem; font-weight:600; color:#334155;">รหัสพนักงาน (Employee ID)*:</label>
+        <input type="text" id="editEmpCode" required
+               style="width:100%; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:6px; font-family:'Geist Mono', monospace; font-size:0.88rem; font-weight:600;">
+        <div class="form-hint" style="margin-top:3px; font-size:0.75rem; color:#64748b;">หากเปลี่ยนรหัส ประวัติการตรวจเดิมทั้งหมดจะย้ายตามรหัสใหม่ให้โดยอัตโนมัติ</div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:1.5rem;">
+        <label for="editEmpName" style="font-size:0.85rem; font-weight:600; color:#334155;">ชื่อ-นามสกุล (Full Name)*:</label>
+        <input type="text" id="editEmpName" required
+               style="width:100%; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:6px; font-size:0.88rem;">
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" onclick="closeEditEmpModal()" style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; padding:0.55rem 1.1rem; border-radius:6px; font-weight:600; cursor:pointer;">ยกเลิก</button>
+        <button type="submit" class="primary" style="padding:0.55rem 1.25rem; border-radius:6px; font-weight:600; cursor:pointer;">บันทึกการแก้ไข</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -1691,7 +1738,10 @@ async function loadLogsAndData() {
         <td>${esc(e.name || '-')}</td>
         <td><button class="link qr" data-qr="${esc(e.code)}" data-name="${esc(e.name || '')}">ดูและดาวน์โหลด QR บัตร</button></td>
         <td><button class="link view-history" data-code="${esc(e.code)}" data-name="${esc(e.name || '')}" style="color:var(--blue); font-weight:600;">ดูประวัติย้อนหลัง</button></td>
-        <td style="text-align:center;"><button class="link del" data-del="${esc(e.code)}">ลบ</button></td>
+        <td style="text-align:center;">
+          <button class="link edit-emp" data-code="${esc(e.code)}" data-name="${esc(e.name || '')}" style="color:var(--ink); font-weight:600; margin-right:6px;">แก้ไข</button>
+          <button class="link del" data-del="${esc(e.code)}">ลบ</button>
+        </td>
       </tr>
     `).join('') || '<tr><td colspan="6" style="text-align:center; color:var(--muted);">ยังไม่มีรายชื่อพนักงาน</td></tr>';
 
@@ -1881,6 +1931,7 @@ document.addEventListener('keydown', e => {
     closeQrModal();
     closeImgModal();
     closeEmployeeHistoryModal();
+    closeEditEmpModal();
   }
 });
 
@@ -2092,10 +2143,91 @@ $('add').addEventListener('click', async () => {
   setTimeout(() => { $('msg').textContent = ''; }, 3000);
 });
 
+// Edit Employee Modal functions
+function openEditEmpModal(code, name) {
+  $('editEmpOldCode').value = code;
+  $('editEmpCode').value = code;
+  $('editEmpName').value = name || '';
+  $('editEmpPhotoInput').value = '';
+  $('editEmpRemovePhoto').checked = false;
+  $('editEmpPhotoImg').src = `/api/employees/${encodeURIComponent(code)}/photo?t=${Date.now()}`;
+  $('editEmpModal').classList.add('active');
+}
+
+function closeEditEmpModal() {
+  $('editEmpModal').classList.remove('active');
+}
+
+$('editEmpClose').addEventListener('click', closeEditEmpModal);
+$('editEmpModal').addEventListener('click', e => { if (e.target === $('editEmpModal')) closeEditEmpModal(); });
+
+function previewEditEmpPhoto(input) {
+  if ($('editEmpRemovePhoto').checked) $('editEmpRemovePhoto').checked = false;
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      $('editEmpPhotoImg').src = e.target.result;
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
+function toggleRemovePhoto(checked) {
+  if (checked) {
+    $('editEmpPhotoInput').value = '';
+    $('editEmpPhotoImg').src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%2394a3b8"><circle cx="12" cy="12" r="12" fill="%23f1f5f9"/><path fill="%2394a3b8" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>';
+  } else {
+    const oldCode = $('editEmpOldCode').value;
+    $('editEmpPhotoImg').src = `/api/employees/${encodeURIComponent(oldCode)}/photo?t=${Date.now()}`;
+  }
+}
+
+async function submitEditEmployee(e) {
+  e.preventDefault();
+  const oldCode = $('editEmpOldCode').value.trim();
+  const newCode = $('editEmpCode').value.trim();
+  const newName = $('editEmpName').value.trim();
+  const photoInput = $('editEmpPhotoInput');
+  const removePhoto = $('editEmpRemovePhoto').checked;
+
+  if (!oldCode || !newCode || !newName) return;
+
+  const formData = new FormData();
+  formData.append('code', newCode);
+  formData.append('name', newName);
+  if (removePhoto) {
+    formData.append('remove_photo', 'true');
+  } else if (photoInput.files && photoInput.files[0]) {
+    formData.append('photo', photoInput.files[0]);
+  }
+
+  try {
+    const res = await fetch(`/api/employees/${encodeURIComponent(oldCode)}`, {
+      method: 'PUT',
+      body: formData
+    });
+    const data = await res.json();
+    if (res.ok) {
+      closeEditEmpModal();
+      await loadLogsAndData();
+      showToast(`อัปเดตข้อมูลพนักงาน ${newCode} เรียบร้อยแล้ว`, true);
+    } else {
+      showNotionAlert('ไม่สามารถแก้ไขได้', data.message || 'เกิดข้อผิดพลาดในการแก้ไขข้อมูล', 'danger');
+    }
+  } catch (err) {
+    showNotionAlert('เกิดข้อผิดพลาด', 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้: ' + err, 'danger');
+  }
+}
+
 $('emps').addEventListener('click', async e => {
   const qrCode = e.target.dataset.qr;
   if (qrCode) {
     openQrModal(qrCode, e.target.dataset.name || '');
+    return;
+  }
+  const editBtn = e.target.closest('.edit-emp');
+  if (editBtn) {
+    openEditEmpModal(editBtn.dataset.code, editBtn.dataset.name || '');
     return;
   }
   const historyBtn = e.target.closest('.view-history');

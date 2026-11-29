@@ -874,11 +874,36 @@ def api_employee_photo(code):
     resp.headers['Cache-Control'] = 'private, max-age=86400'
     return resp
 
-@app.route('/api/employees/<code>', methods=['GET', 'DELETE'])
+@app.route('/api/employees/<code>', methods=['GET', 'PUT', 'DELETE'])
 def api_employee_detail_or_delete(code):
     if request.method == 'DELETE':
         checklog.delete_employee(code)
         return jsonify({'status': 'success'})
+    
+    if request.method == 'PUT':
+        # อัปเดตข้อมูลพนักงาน (รองรับ multipart/form-data หรือ JSON)
+        new_code = code
+        new_name = ''
+        photo_bytes = None
+        remove_photo = False
+        
+        if request.content_type and 'multipart/form-data' in request.content_type:
+            new_code = (request.form.get('code') or code).strip()
+            new_name = (request.form.get('name') or '').strip()
+            remove_photo = request.form.get('remove_photo') in ('true', '1')
+            photo_file = request.files.get('photo')
+            if photo_file and photo_file.filename:
+                photo_bytes = photo_file.read()
+        else:
+            data = request.json or {}
+            new_code = (data.get('code') or code).strip()
+            new_name = (data.get('name') or '').strip()
+            remove_photo = bool(data.get('remove_photo'))
+            
+        ok, msg = checklog.update_employee(code, new_code, new_name, photo_bytes=photo_bytes, remove_photo=remove_photo)
+        if not ok:
+            return jsonify({'status': 'error', 'message': msg}), 400
+        return jsonify({'status': 'success', 'message': msg, 'code': new_code, 'name': new_name})
     
     # GET: ข้อมูลรายละเอียดพนักงานและประวัติการตรวจย้อนหลังทั้งหมด
     name = checklog.name_of(code)

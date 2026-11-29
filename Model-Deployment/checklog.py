@@ -61,6 +61,41 @@ def delete_employee(code):
     _q('DELETE FROM employees WHERE code = ?', (code,))
 
 
+def update_employee(old_code, new_code, new_name, photo_bytes=None, remove_photo=False):
+    """
+    แก้ไขข้อมูลพนักงาน: รองรับทั้งเปลี่ยนรหัส (new_code), เปลี่ยนชื่อ (new_name)
+    และอัปเดตรูปถ่าย (photo_bytes) หรือลบรูปถ่าย (remove_photo=True)
+    หากมีการเปลี่ยนรหัส จะอัปเดต foreign references ใน check_logs และ employee_photos ให้ด้วย
+    """
+    if not valid_code(old_code) or not valid_code(new_code):
+        return False, "รหัสพนักงานไม่ถูกต้อง"
+    
+    with closing(sqlite3.connect(DB)) as c:
+        # หากเปลี่ยนรหัส ตรวจสอบว่ารหัสใหม่ซ้ำกับคนอื่นหรือไม่
+        if old_code != new_code:
+            exists = c.execute('SELECT 1 FROM employees WHERE code = ?', (new_code,)).fetchone()
+            if exists:
+                return False, f"รหัส {new_code} มีในระบบแล้ว ไม่สามารถใช้ซ้ำได้"
+            
+            # อัปเดตในตาราง employees
+            c.execute('UPDATE employees SET code = ?, name = ? WHERE code = ?', (new_code, new_name, old_code))
+            # อัปเดตรหัสในประวัติการตรวจ (check_logs) ให้สอดคล้องกัน
+            c.execute('UPDATE check_logs SET emp_code = ? WHERE emp_code = ?', (new_code, old_code))
+            # อัปเดตรหัสในตารางรูปภาพ
+            c.execute('UPDATE employee_photos SET code = ? WHERE code = ?', (new_code, old_code))
+        else:
+            c.execute('UPDATE employees SET name = ? WHERE code = ?', (new_name, old_code))
+        
+        target_code = new_code
+        if remove_photo:
+            c.execute('DELETE FROM employee_photos WHERE code = ?', (target_code,))
+        elif photo_bytes:
+            c.execute('INSERT OR REPLACE INTO employee_photos (code, photo) VALUES (?, ?)', (target_code, sqlite3.Binary(photo_bytes)))
+            
+        c.commit()
+    return True, "แก้ไขข้อมูลสำเร็จ"
+
+
 def save_employee_photo(code, photo_bytes):
     """บันทึกภาพถ่ายโปรไฟล์ของพนักงานลงในฐานข้อมูล (JPG/PNG bytes)"""
     if not valid_code(code) or not photo_bytes:
