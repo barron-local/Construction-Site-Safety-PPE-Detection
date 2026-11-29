@@ -10,6 +10,8 @@ LINE_API_PUSH_URL = "https://api.line.me/v2/bot/message/push"
 LINE_API_REPLY_URL = "https://api.line.me/v2/bot/message/reply"
 IMGUR_UPLOAD_URL = "https://api.imgur.com/3/image"
 
+IMGBB_API_KEY = "3b2b2ce22c7d4af9cc5047d8db3fa3ed"
+
 class LineNotifier:
     """
     LineNotifier สำหรับส่งการแจ้งเตือนผลตรวจ PPE ผ่าน LINE Messaging API
@@ -40,40 +42,32 @@ class LineNotifier:
 
     def upload_image_to_public_cdn(self, jpg_bytes):
         """
-        อัปโหลดภาพ Snapshot แบบ Anonymous ขึ้น Public CDN อัตโนมัติ (รองรับ Catbox.moe ฟรี 100% ไม่จำกัด)
-        เพื่อให้ได้ Direct HTTPS URL สำหรับแสดงบน LINE Flex Message
+        อัปโหลดภาพ Snapshot ขึ้น ImgBB API อย่างเป็นทางการ (เสถียร 100%, LINE โหลดภาพได้แน่นอน)
         """
         if not jpg_bytes:
             return None
         try:
-            import uuid
-            import ssl
-            boundary = uuid.uuid4().hex
-            parts = []
-            parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="reqtype"\r\n\r\nfileupload\r\n'.encode('utf-8'))
-            parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="fileToUpload"; filename="ppe_snapshot.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'.encode('utf-8'))
-            parts.append(jpg_bytes)
-            parts.append(f'\r\n--{boundary}--\r\n'.encode('utf-8'))
-            body = b''.join(parts)
+            import base64
+            b64_data = base64.b64encode(jpg_bytes).decode('utf-8')
+            payload = urllib.parse.urlencode({
+                'key': IMGBB_API_KEY,
+                'image': b64_data
+            }).encode('utf-8')
             
             req = urllib.request.Request(
-                'https://catbox.moe/user/api.php',
-                data=body,
-                headers={
-                    'Content-Type': f'multipart/form-data; boundary={boundary}',
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
-                }
+                'https://api.imgbb.com/1/upload',
+                data=payload,
+                headers={'Content-Type': 'application/x-www-form-urlencoded'}
             )
-            ctx = ssl.create_default_context()
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
-            with urllib.request.urlopen(req, timeout=12, context=ctx) as r:
-                url = r.read().decode('utf-8').strip()
-                if url.startswith('http'):
-                    print(f"[LineNotifier] Public CDN upload success: {url}")
-                    return url
+            with urllib.request.urlopen(req, timeout=15) as r:
+                res = json.loads(r.read().decode('utf-8'))
+                if res.get('success'):
+                    # ดึง display_url หรือ image url ตรงๆ ที่ LINE รองรับ
+                    direct_url = res['data'].get('display_url') or res['data'].get('url')
+                    print(f"[LineNotifier] ImgBB upload success: {direct_url}")
+                    return direct_url
         except Exception as e:
-            print(f"[LineNotifier] CDN upload error: {e}")
+            print(f"[LineNotifier] ImgBB upload error: {e}")
         return None
 
     def build_notion_flex_bubble(self, title, worker_id, worker_name, timestamp, status_text, is_pass, items, image_url=None, log_id=None):
