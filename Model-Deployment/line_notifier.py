@@ -7,6 +7,7 @@ import urllib.request
 import urllib.error
 
 LINE_API_PUSH_URL = "https://api.line.me/v2/bot/message/push"
+LINE_API_REPLY_URL = "https://api.line.me/v2/bot/message/reply"
 IMGUR_UPLOAD_URL = "https://api.imgur.com/3/image"
 
 class LineNotifier:
@@ -255,6 +256,65 @@ class LineNotifier:
             return False, str(e)
 
         return False, "Unknown response"
+
+    def send_reply_message(self, reply_token, messages):
+        """
+        ส่งคำสั่ง Reply Message ตอบกลับผู้ใช้ (ฟรี! ไม่นับรวมในโควตา 300 ข้อความ)
+        """
+        cfg = self._get_config()
+        token = cfg.get('channel_token')
+        if not token or not reply_token:
+            return False, "Token or Reply Token missing"
+
+        payload = {
+            "replyToken": reply_token,
+            "messages": messages if isinstance(messages, list) else [messages]
+        }
+
+        req = urllib.request.Request(
+            LINE_API_REPLY_URL,
+            data=json.dumps(payload).encode('utf-8'),
+            headers={
+                'Authorization': f'Bearer {token}',
+                'Content-Type': 'application/json'
+            }
+        )
+
+        try:
+            with urllib.request.urlopen(req, timeout=8) as response:
+                if response.status == 200:
+                    return True, "Success"
+        except Exception as e:
+            print(f"[LineNotifier] Reply error: {e}")
+            return False, str(e)
+        return False, "Unknown"
+
+    def get_quota_info(self):
+        """
+        ดึงข้อมูลโควตาคงเหลือจาก LINE Platform
+        """
+        cfg = self._get_config()
+        token = cfg.get('channel_token')
+        if not token:
+            return None
+        try:
+            # 1. Total limit
+            req1 = urllib.request.Request('https://api.line.me/v2/bot/message/quota', headers={'Authorization': f'Bearer {token}'})
+            with urllib.request.urlopen(req1, timeout=5) as r1:
+                data1 = json.loads(r1.read().decode('utf-8'))
+            
+            # 2. Used consumption
+            req2 = urllib.request.Request('https://api.line.me/v2/bot/message/quota/consumption', headers={'Authorization': f'Bearer {token}'})
+            with urllib.request.urlopen(req2, timeout=5) as r2:
+                data2 = json.loads(r2.read().decode('utf-8'))
+            
+            total = data1.get('value', 300)
+            used = data2.get('totalUsage', 0)
+            remaining = max(0, total - used)
+            return {'total': total, 'used': used, 'remaining': remaining}
+        except Exception as e:
+            print(f"[LineNotifier] Fetch quota error: {e}")
+            return None
 
     def notify_check_result(self, log_id, worker_id, worker_name, is_pass, missing_list=None, jpg_bytes=None):
         """
