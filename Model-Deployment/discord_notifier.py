@@ -115,47 +115,45 @@ class DiscordNotifier:
         w_id = worker_id or 'ไม่ระบุ'
         w_name = worker_name or '-'
 
-        # สร้างข้อความเรียงลงมาตามลำดับอย่างเป็นระเบียบชัดเจน (No Emoji)
-        desc_lines = [
-            "**รหัสพนักงาน**",
-            f"{w_id}",
-            "",
-            "**ชื่อ-นามสกุล**",
-            f"{w_name}",
-            "",
-            "**วัน-เวลา**",
-            f"{now_str}",
-            "",
-            "**สถานะ**",
-            f"**{status_text}**",
-            "",
-            "**รายการตรวจสอบอุปกรณ์ PPE**"
+        # จัดฟอร์แมต 2 ฝั่ง ซ้าย-ขวา แบบในรูป HTML เป๊ะๆ (ใช้ Inline Fields คู่กัน)
+        fields = [
+            {"name": "รหัสพนักงาน", "value": f"`{w_id}`", "inline": True},
+            {"name": "ชื่อ-นามสกุล", "value": f"{w_name}", "inline": True},
+            {"name": "\u200b", "value": "\u200b", "inline": True}, # dummy spacer เพื่อดันขึ้นแถวใหม่เป๊ะๆ
+
+            {"name": "วัน-เวลา", "value": f"`{now_str}`", "inline": True},
+            {"name": "สถานะ", "value": f"**{status_text}**", "inline": True},
+            {"name": "\u200b", "value": "\u200b", "inline": True},
         ]
 
-        # รายการอุปกรณ์ PPE ในกล่องกรอบ Code Block (```) ให้แยกเป็นสัดส่วนชัดเจน
+        # กล่องรายการตรวจสอบอุปกรณ์ PPE กรอบสีเข้มเหมือน Preview
         chk_items = []
         if req.get('helmet', True):
             has_helmet = not any('helmet' in m or 'hardhat' in m for m in missing_set)
             res_str = "สวมใส่เรียบร้อย" if has_helmet else "ไม่พบอุปกรณ์"
-            chk_items.append(f"หมวกนิรภัย (Hardhat)     : {res_str}")
+            chk_items.append(f"{'หมวกนิรภัย (Hardhat)':<26} {res_str}")
 
         if req.get('vest', True):
             has_vest = not any('vest' in m for m in missing_set)
             res_str = "สวมใส่เรียบร้อย" if has_vest else "ไม่พบอุปกรณ์"
-            chk_items.append(f"เสื้อสะท้อนแสง (Safety Vest) : {res_str}")
+            chk_items.append(f"{'เสื้อสะท้อนแสง (Safety Vest)':<26} {res_str}")
 
         if req.get('mask', False):
             has_mask = not any('mask' in m for m in missing_set)
             res_str = "สวมใส่เรียบร้อย" if has_mask else "ไม่พบอุปกรณ์"
-            chk_items.append(f"หน้ากากอนามัย (Mask)        : {res_str}")
+            chk_items.append(f"{'หน้ากากอนามัย (Mask)':<26} {res_str}")
 
         if chk_items:
-            desc_lines.append("```\n" + "\n".join(chk_items) + "\n```")
+            fields.append({
+                "name": "\u200b",
+                "value": "```ansi\n" + "\n".join(chk_items) + "\n```",
+                "inline": False
+            })
 
         embed = {
             "title": "PPE Detection System",
-            "description": "\n".join(desc_lines),
             "color": color,
+            "fields": fields,
             "footer": {
                 "text": f"ID #LOG-{log_id}" if log_id else "PPE SYSTEM MONITOR"
             }
