@@ -21,15 +21,21 @@ class LineNotifier:
         if self.settings_provider:
             s = self.settings_provider()
             line_cfg = s.get('line_notify', {})
+            required_ppe = s.get('required_ppe', {})
             return {
                 'enabled': line_cfg.get('enabled', False),
                 'channel_token': line_cfg.get('channel_token', '').strip(),
                 'destination_id': line_cfg.get('destination_id', '').strip(),
                 'notify_on_pass': line_cfg.get('notify_on_pass', True),
                 'notify_on_fail': line_cfg.get('notify_on_fail', True),
-                'public_base_url': line_cfg.get('public_base_url', '').strip()
+                'public_base_url': line_cfg.get('public_base_url', '').strip(),
+                'required_ppe': {
+                    'helmet': required_ppe.get('helmet', True),
+                    'vest': required_ppe.get('vest', True),
+                    'mask': required_ppe.get('mask', False)
+                }
             }
-        return {}
+        return {'required_ppe': {'helmet': True, 'vest': True, 'mask': False}}
 
     def upload_to_imgur_anonymous(self, jpg_bytes):
         """
@@ -132,6 +138,38 @@ class LineNotifier:
                 ]
             })
 
+        body_contents = [
+            {
+                "type": "text",
+                "text": title,
+                "weight": "bold",
+                "size": "md",
+                "color": "#37352F",
+                "margin": "none"
+            },
+            {
+                "type": "box",
+                "layout": "vertical",
+                "margin": "md",
+                "spacing": "sm",
+                "contents": prop_rows
+            }
+        ]
+
+        if checklist_items:
+            body_contents.append({
+                "type": "box",
+                "layout": "vertical",
+                "margin": "md",
+                "backgroundColor": "#F7F6F3",
+                "borderColor": "#E9E9E8",
+                "borderWidth": "1px",
+                "cornerRadius": "6px",
+                "paddingAll": "10px",
+                "spacing": "xs",
+                "contents": checklist_items
+            })
+
         bubble = {
             "type": "bubble",
             "size": "mega",
@@ -140,35 +178,7 @@ class LineNotifier:
                 "layout": "vertical",
                 "paddingAll": "16px",
                 "backgroundColor": "#FFFFFF",
-                "contents": [
-                    {
-                        "type": "text",
-                        "text": title,
-                        "weight": "bold",
-                        "size": "md",
-                        "color": "#37352F",
-                        "margin": "none"
-                    },
-                    {
-                        "type": "box",
-                        "layout": "vertical",
-                        "margin": "md",
-                        "spacing": "sm",
-                        "contents": prop_rows
-                    },
-                    {
-                        "type": "box",
-                        "layout": "vertical",
-                        "margin": "md",
-                        "backgroundColor": "#F7F6F3",
-                        "borderColor": "#E9E9E8",
-                        "borderWidth": "1px",
-                        "cornerRadius": "6px",
-                        "paddingAll": "10px",
-                        "spacing": "xs",
-                        "contents": checklist_items
-                    }
-                ]
+                "contents": body_contents
             },
             "footer": {
                 "type": "box",
@@ -264,19 +274,23 @@ class LineNotifier:
                 title = "PPE Verification Passed" if is_pass else "PPE Verification Failed"
                 status_text = "ACCESS GRANTED" if is_pass else "ACCESS DENIED"
 
-                # กำหนด Checklist อุปกรณ์
-                # อุปกรณ์หลัก: Hardhat, High-Vis Vest, Face Mask
+                # กำหนด Checklist อุปกรณ์ (แสดงเฉพาะอุปกรณ์ที่ติ๊กเลือกไว้ใน Admin เท่านั้น)
                 items = []
                 missing_set = set([m.lower().strip() for m in (missing_list or [])])
+                req = cfg.get('required_ppe', {})
                 
-                # ตรวจว่ามีขาดอะไรบ้าง
-                helmet_state = "MISSING" if any('helmet' in m or 'hardhat' in m for m in missing_set) else "VERIFIED"
-                vest_state = "MISSING" if any('vest' in m for m in missing_set) else "VERIFIED"
-                mask_state = "MISSING" if any('mask' in m for m in missing_set) else "VERIFIED"
+                # ตรวจว่าอุปกรณ์ตัวไหนถูกบังคับตรวจ (ถ้าไม่ติ๊กเลือก จะไม่แสดงใน Checklist)
+                if req.get('helmet', True):
+                    helmet_state = "MISSING" if any('helmet' in m or 'hardhat' in m for m in missing_set) else "VERIFIED"
+                    items.append(("Hardhat (Safety Helmet)", helmet_state))
 
-                items.append(("Hardhat (Safety Helmet)", helmet_state))
-                items.append(("High-Visibility Vest", vest_state))
-                items.append(("Face / Dust Mask", mask_state))
+                if req.get('vest', True):
+                    vest_state = "MISSING" if any('vest' in m for m in missing_set) else "VERIFIED"
+                    items.append(("High-Visibility Vest", vest_state))
+
+                if req.get('mask', False):
+                    mask_state = "MISSING" if any('mask' in m for m in missing_set) else "VERIFIED"
+                    items.append(("Face / Dust Mask", mask_state))
 
                 # จัดการ URL รูปภาพ
                 image_url = None
@@ -323,11 +337,14 @@ class LineNotifier:
             return False, "กรุณากรอก Channel Access Token และ Destination ID ก่อนทดสอบ"
 
         now_str = time.strftime('%Y-%m-%d %H:%M:%S')
-        items = [
-            ("Hardhat (Safety Helmet)", "VERIFIED"),
-            ("High-Visibility Vest", "VERIFIED"),
-            ("Face / Dust Mask", "VERIFIED")
-        ]
+        items = []
+        req = cfg.get('required_ppe', {})
+        if req.get('helmet', True):
+            items.append(("Hardhat (Safety Helmet)", "VERIFIED"))
+        if req.get('vest', True):
+            items.append(("High-Visibility Vest", "VERIFIED"))
+        if req.get('mask', False):
+            items.append(("Face / Dust Mask", "VERIFIED"))
         
         test_img = "https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=700&q=80"
 
