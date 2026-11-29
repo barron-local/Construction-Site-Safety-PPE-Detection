@@ -192,11 +192,38 @@ class DiscordNotifier:
 
     def send_test_message(self):
         """
-        ทดสอบยิงข้อความจำลองเข้า Discord
+        ทดสอบยิงข้อความจำลองเข้า Discord พร้อมภาพตัวอย่าง Snapshot Bounding Box
         """
         cfg = self._get_config()
         if not cfg.get('webhook_url'):
             return False, "กรุณากรอก Discord Webhook URL ก่อนทดสอบ"
+
+        # โหลดภาพตัวอย่าง: ดึงภาพตรวจจริงล่าสุดจากฐานข้อมูล หรือรูปทดสอบในโฟลเดอร์
+        sample_jpg = None
+        try:
+            import sqlite3
+            db_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'detections.db')
+            if os.path.exists(db_path):
+                conn = sqlite3.connect(db_path)
+                c = conn.cursor()
+                c.execute('SELECT jpg FROM check_images ORDER BY log_id DESC LIMIT 1')
+                row = c.fetchone()
+                if row and row[0]:
+                    sample_jpg = bytes(row[0])
+                conn.close()
+        except Exception:
+            pass
+
+        if not sample_jpg:
+            fallback_img = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'test_worker_full_ppe.jpg')
+            if os.path.exists(fallback_img):
+                try:
+                    with open(fallback_img, 'rb') as f:
+                        sample_jpg = f.read()
+                except Exception:
+                    pass
+
+        has_image = bool(sample_jpg)
 
         embed = self.build_embed(
             worker_id="EMP-001",
@@ -204,6 +231,6 @@ class DiscordNotifier:
             is_pass=True,
             missing_list=[],
             log_id=999,
-            has_image=False
+            has_image=has_image
         )
-        return self.send_webhook(embed, jpg_bytes=None)
+        return self.send_webhook(embed, jpg_bytes=sample_jpg)
