@@ -1426,7 +1426,11 @@ $('btnClearLogs').addEventListener('click', async () => {
     return;
   }
   try {
-    const res = await fetch('/api/logs', { method: 'DELETE' });
+    const res = await fetch('/api/logs', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
     const data = await res.json();
     if (data.status === 'success') {
       await loadLogsAndData();

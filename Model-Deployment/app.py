@@ -774,7 +774,7 @@ def api_camera_devices():
 @app.route('/api/logs', methods=['GET', 'DELETE'])
 def api_logs():
     if request.method == 'DELETE':
-        req_json = request.json or {}
+        req_json = request.get_json(silent=True) or {}
         ids = req_json.get('ids')
         if ids and isinstance(ids, list):
             deleted = checklog.delete_logs_by_ids(ids)
@@ -872,6 +872,13 @@ def api_test_scenarios():
             return jsonify({'status': 'success', 'current': virtual_test_image_name})
         return jsonify({'status': 'error', 'message': 'Unknown scenario'}), 400
     return jsonify({'scenarios': scenarios, 'current': virtual_test_image_name})
+
+@app.route('/assets/<path:filename>')
+def serve_assets(filename):
+    """Serve static asset files like test worker image"""
+    from flask import send_from_directory
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    return send_from_directory(current_dir, filename)
 
 @app.route('/qr/<code>.png')
 def qr_png(code):
