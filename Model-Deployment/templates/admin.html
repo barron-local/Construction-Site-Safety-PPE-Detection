@@ -614,7 +614,7 @@
       <h2>บัญชีรายชื่อพนักงานทั้งหมด (All Registered Employees)</h2>
       <table>
         <thead>
-          <tr><th>รหัส</th><th>ชื่อ</th><th>QR Code สำหรับติดบัตร</th><th>การจัดการ</th></tr>
+          <tr><th>รหัส</th><th>ชื่อ</th><th>QR Code สำหรับติดบัตร</th><th>ประวัติการตรวจ</th><th>การจัดการ</th></tr>
         </thead>
         <tbody id="emps"></tbody>
       </table>
@@ -805,6 +805,41 @@
     <div class="modal-actions">
       <a id="imgModalDownload" href="" download class="badge pass" style="text-decoration:none; padding:.5rem 1.25rem; font-size:1rem;">ดาวน์โหลดภาพเต็ม</a>
       <button id="imgModalCloseBtn" type="button" style="background:#e2e8f0; color:#334155;">ปิด</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Employee History Detail -->
+<div id="empHistoryModal" class="modal-backdrop">
+  <div class="modal-box modal-box-large" style="max-width: 860px; text-align: left;">
+    <button id="empHistoryClose" class="modal-close" type="button">&times;</button>
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.75rem;">
+      <div>
+        <div class="modal-title" id="empHistoryTitle" style="margin:0; text-align:left;">ข้อมูลประวัติพนักงาน</div>
+        <div id="empHistorySubtitle" style="font-size:0.9rem; color:#64748b; margin-top:4px;"></div>
+      </div>
+      <div id="empHistoryStats" style="display:flex; gap:8px;"></div>
+    </div>
+    
+    <div style="max-height: 420px; overflow-y: auto; margin-bottom: 1.25rem;">
+      <table style="margin:0;">
+        <thead>
+          <tr>
+            <th>ID Log</th>
+            <th>วัน-เวลา</th>
+            <th>ผลตรวจ</th>
+            <th>อุปกรณ์ที่ขาด</th>
+            <th>ภาพบันทึก</th>
+          </tr>
+        </thead>
+        <tbody id="empHistoryTableBody">
+          <tr><td colspan="5" style="text-align:center; color:var(--muted);">กำลังโหลดข้อมูล...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="modal-actions" style="justify-content: flex-end;">
+      <button id="empHistoryCloseBtn" type="button" style="background:#e2e8f0; color:#334155; font-weight:600; padding:0.5rem 1.25rem; border-radius:6px; cursor:pointer;">ปิดหน้าต่าง</button>
     </div>
   </div>
 </div>
@@ -1548,7 +1583,7 @@ async function loadLogsAndData() {
 
     $('today').innerHTML = employees.map(e => `
       <tr>
-        <td><b>${esc(e.code)}</b></td>
+        <td><b><a href="javascript:void(0)" class="view-history" data-code="${esc(e.code)}" data-name="${esc(e.name || '')}" style="color:var(--blue); text-decoration:underline;">${esc(e.code)}</a></b></td>
         <td>${esc(e.name || '-')}</td>
         <td>${badge(e.status)}</td>
         <td>${esc(e.time ? e.time.slice(11) : '-')}</td>
@@ -1570,7 +1605,7 @@ async function loadLogsAndData() {
           <td style="text-align:center;"><input type="checkbox" class="log-check" data-id="${esc(l.id)}" ${isChecked} style="cursor:pointer; width:16px; height:16px;"></td>
           <td><code style="font-weight:700; color:var(--text); background:rgba(0,0,0,0.05); padding:2px 6px; border-radius:4px;">#LOG-${esc(l.id)}</code></td>
           <td>${esc(l.time || '-')}</td>
-          <td><b>${esc(l.code || 'ไม่ทราบ')}</b></td>
+          <td><b>${l.code ? `<a href="javascript:void(0)" class="view-history" data-code="${esc(l.code)}" data-name="${esc(l.name || '')}" style="color:var(--blue); text-decoration:underline;">${esc(l.code)}</a>` : 'ไม่ทราบ'}</b></td>
           <td>${esc(l.name || '-')}</td>
           <td>${badge(l.result)}</td>
           <td>${esc(miss(l.missing))}</td>
@@ -1586,9 +1621,10 @@ async function loadLogsAndData() {
         <td><b>${esc(e.code)}</b></td>
         <td>${esc(e.name || '-')}</td>
         <td><button class="link qr" data-qr="${esc(e.code)}" data-name="${esc(e.name || '')}">ดูและดาวน์โหลด QR บัตร</button></td>
+        <td><button class="link view-history" data-code="${esc(e.code)}" data-name="${esc(e.name || '')}" style="color:var(--blue); font-weight:600;">ดูประวัติย้อนหลัง</button></td>
         <td><button class="link del" data-del="${esc(e.code)}">ลบ</button></td>
       </tr>
-    `).join('') || '<tr><td colspan="4" style="text-align:center; color:var(--muted);">ยังไม่มีรายชื่อพนักงาน</td></tr>';
+    `).join('') || '<tr><td colspan="5" style="text-align:center; color:var(--muted);">ยังไม่มีรายชื่อพนักงาน</td></tr>';
 
   } catch (err) {
     console.error('Error fetching data:', err);
@@ -1636,6 +1672,68 @@ function closeImgModal() {
   $('imgModalSrc').src = '';
 }
 
+async function openEmployeeHistoryModal(code, empName = '') {
+  $('empHistoryTitle').textContent = `ประวัติการตรวจ: ${code}`;
+  $('empHistorySubtitle').textContent = empName ? `ชื่อ-นามสกุล: ${empName}` : `รหัสพนักงาน: ${code}`;
+  $('empHistoryStats').innerHTML = '';
+  $('empHistoryTableBody').innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:1.5rem;">กำลังโหลดประวัติย้อนหลัง...</td></tr>`;
+  $('empHistoryModal').classList.add('active');
+
+  try {
+    const res = await fetch(`/api/employees/${encodeURIComponent(code)}?limit=200`);
+    const data = await res.json();
+    if (!res.ok) {
+      $('empHistoryTableBody').innerHTML = `<tr><td colspan="5" style="text-align:center; color:#ef4444; padding:1.5rem;">ไม่พบข้อมูลพนักงาน</td></tr>`;
+      return;
+    }
+
+    if (data.name) {
+      $('empHistorySubtitle').textContent = `ชื่อ-นามสกุล: ${data.name} (รหัส ${data.code})`;
+    }
+
+    const stats = data.stats || {};
+    $('empHistoryStats').innerHTML = `
+      <span class="badge pass" style="font-size:0.8rem; padding:4px 8px;">ผ่าน ${stats.pass || 0}</span>
+      <span class="badge fail" style="font-size:0.8rem; padding:4px 8px;">ไม่ผ่าน ${stats.fail || 0}</span>
+      <span style="font-size:0.8rem; color:#64748b; align-self:center; margin-left:4px;">รวม ${stats.total || 0} ครั้ง</span>
+    `;
+
+    const history = data.history || [];
+    if (!history.length) {
+      $('empHistoryTableBody').innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:1.5rem;">ยังไม่มีประวัติการตรวจย้อนหลังของพนักงานคนนี้</td></tr>`;
+      return;
+    }
+
+    $('empHistoryTableBody').innerHTML = history.map(h => {
+      const imgCell = h.has_image
+        ? `<img class="log-thumb" src="/api/check_image/${encodeURIComponent(h.id)}.jpg"
+               data-id="${esc(h.id)}" data-code="${esc(h.code || code)}" data-name="${esc(h.name || data.name || '-')}"
+               data-time="${esc(h.time || '-')}" data-res="${esc(h.result)}" title="คลิกเพื่อดูภาพขยาย">`
+        : '-';
+      return `
+        <tr>
+          <td><code style="font-weight:700; color:var(--text); background:rgba(0,0,0,0.05); padding:2px 6px; border-radius:4px;">#LOG-${esc(h.id)}</code></td>
+          <td>${esc(h.time || '-')}</td>
+          <td>${badge(h.result)}</td>
+          <td>${esc(miss(h.missing))}</td>
+          <td>${imgCell}</td>
+        </tr>
+      `;
+    }).join('');
+
+  } catch (err) {
+    $('empHistoryTableBody').innerHTML = `<tr><td colspan="5" style="text-align:center; color:#ef4444; padding:1.5rem;">เกิดข้อผิดพลาดในการโหลดข้อมูล: ${err}</td></tr>`;
+  }
+}
+
+function closeEmployeeHistoryModal() {
+  $('empHistoryModal').classList.remove('active');
+}
+
+$('empHistoryClose').addEventListener('click', closeEmployeeHistoryModal);
+$('empHistoryCloseBtn').addEventListener('click', closeEmployeeHistoryModal);
+$('empHistoryModal').addEventListener('click', e => { if (e.target === $('empHistoryModal')) closeEmployeeHistoryModal(); });
+
 $('imgModalClose').addEventListener('click', closeImgModal);
 $('imgModalCloseBtn').addEventListener('click', closeImgModal);
 $('imgModal').addEventListener('click', e => { if (e.target === $('imgModal')) closeImgModal(); });
@@ -1644,6 +1742,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     closeQrModal();
     closeImgModal();
+    closeEmployeeHistoryModal();
   }
 });
 
@@ -1804,6 +1903,11 @@ $('emps').addEventListener('click', async e => {
     openQrModal(qrCode, e.target.dataset.name || '');
     return;
   }
+  const historyBtn = e.target.closest('.view-history');
+  if (historyBtn) {
+    openEmployeeHistoryModal(historyBtn.dataset.code, historyBtn.dataset.name || '');
+    return;
+  }
   const code = e.target.dataset.del;
   if (code) {
     const ok = await showNotionConfirm('ลบพนักงาน', `ต้องการลบรหัสพนักงาน ${code} ออกจากระบบหรือไม่? (ประวัติการตรวจเดิมจะไม่ถูกลบ)`, { confirmText: 'ลบพนักงาน', danger: true });
@@ -1812,6 +1916,19 @@ $('emps').addEventListener('click', async e => {
       loadLogsAndData();
       showToast(`ลบพนักงาน ${code} เรียบร้อยแล้ว`, true);
     }
+  }
+});
+
+// Click employee link in Today and Recent Logs table
+document.addEventListener('click', e => {
+  const historyBtn = e.target.closest('.view-history');
+  if (historyBtn && !e.target.closest('#emps')) {
+    openEmployeeHistoryModal(historyBtn.dataset.code, historyBtn.dataset.name || '');
+    return;
+  }
+  // Click thumbnail inside employee history modal
+  if (e.target.closest('#empHistoryTableBody') && e.target.closest('.log-thumb')) {
+    openImgModal(e.target.closest('.log-thumb').dataset);
   }
 });
 

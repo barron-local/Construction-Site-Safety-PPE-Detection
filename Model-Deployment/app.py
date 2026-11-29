@@ -818,10 +818,32 @@ def api_employees():
         return jsonify({'added': added})
     return jsonify(checklog.today_summary()['employees'])
 
-@app.route('/api/employees/<code>', methods=['DELETE'])
-def api_employee_delete(code):
-    checklog.delete_employee(code)
-    return jsonify({'status': 'success'})
+@app.route('/api/employees/<code>', methods=['GET', 'DELETE'])
+def api_employee_detail_or_delete(code):
+    if request.method == 'DELETE':
+        checklog.delete_employee(code)
+        return jsonify({'status': 'success'})
+    
+    # GET: ข้อมูลรายละเอียดพนักงานและประวัติการตรวจย้อนหลังทั้งหมด
+    name = checklog.name_of(code)
+    if not name and not checklog.employee_exists(code):
+        return jsonify({'status': 'error', 'message': 'ไม่พบข้อมูลพนักงาน'}), 404
+        
+    limit = min(request.args.get('limit', 100, type=int), 500)
+    history = checklog.employee_logs(code, limit=limit)
+    pass_count = sum(1 for h in history if h['result'] == 'pass')
+    fail_count = sum(1 for h in history if h['result'] == 'fail')
+    
+    return jsonify({
+        'code': code,
+        'name': name,
+        'stats': {
+            'total': len(history),
+            'pass': pass_count,
+            'fail': fail_count
+        },
+        'history': history
+    })
 
 @app.route('/api/kiosk_start_badge', methods=['POST'])
 def api_kiosk_start_badge():

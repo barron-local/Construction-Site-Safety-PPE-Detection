@@ -87,6 +87,17 @@ def recent_logs(limit=50):
             for i, t, c, n, r, m, img in rows]
 
 
+def employee_logs(code, limit=100):
+    """ดึงประวัติการตรวจทั้งหมดของพนักงานคนนั้นย้อนหลัง เรียงจากใหม่ไปเก่า"""
+    rows = _q('SELECT l.id, l.checked_at, l.emp_code, e.name, l.result, l.missing, '
+              '(SELECT 1 FROM check_images i WHERE i.log_id = l.id) FROM check_logs l '
+              'LEFT JOIN employees e ON e.code = l.emp_code WHERE l.emp_code = ? ORDER BY l.id DESC LIMIT ?',
+              (code, limit))
+    return [{'id': i, 'time': t, 'code': c, 'name': n or '', 'result': r,
+             'missing': m.split(',') if m else [], 'has_image': bool(img)}
+            for i, t, c, n, r, m, img in rows]
+
+
 def today_summary():
     """สถานะของพนักงานแต่ละคนวันนี้: ใช้ผลล่าสุดของวัน ถ้าไม่มีผลเลยคือ 'none' (ยังไม่ตรวจ)"""
     today = datetime.now().strftime('%Y-%m-%d')
