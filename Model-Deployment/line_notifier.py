@@ -399,7 +399,7 @@ class LineNotifier:
 
     def send_test_message(self):
         """
-        ทดสอบยิงข้อความจำลองเข้า LINE
+        ทดสอบยิงข้อความจำลองเข้า LINE พร้อมรูปภาพ Snapshot จริงที่มีกรอบ Bounding Box
         """
         cfg = self._get_config()
         if not cfg.get('channel_token') or not cfg.get('destination_id'):
@@ -415,7 +415,30 @@ class LineNotifier:
         if req.get('mask', False):
             items.append(("หน้ากากอนามัย (Mask)", "สวมใส่เรียบร้อย"))
         
-        test_img = "https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=700&q=80"
+        # ดึงภาพตรวจจับจริงจากฐานข้อมูลเพื่ออัปโหลดขึ้น ImgBB โดยตรง (LINE โหลดรูปได้ทันที 100%)
+        test_img_url = None
+        try:
+            import sqlite3
+            db_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'detections.db')
+            if os.path.exists(db_path):
+                conn = sqlite3.connect(db_path)
+                c = conn.cursor()
+                c.execute('SELECT jpg FROM check_images ORDER BY log_id DESC LIMIT 1')
+                row = c.fetchone()
+                if row and row[0]:
+                    test_img_url = self.upload_image_to_public_cdn(bytes(row[0]))
+                conn.close()
+        except Exception as e:
+            print(f"[LineNotifier] Failed to load sample from DB: {e}")
+
+        if not test_img_url:
+            fallback_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'test_worker_full_ppe.jpg')
+            if os.path.exists(fallback_path):
+                try:
+                    with open(fallback_path, 'rb') as f:
+                        test_img_url = self.upload_image_to_public_cdn(f.read())
+                except Exception:
+                    pass
 
         bubble = self.build_notion_flex_bubble(
             title="PPE Detection System",
@@ -425,7 +448,7 @@ class LineNotifier:
             status_text="อนุญาตให้เข้าพื้นที่",
             is_pass=True,
             items=items,
-            image_url=test_img,
+            image_url=test_img_url,
             log_id=999
         )
 
