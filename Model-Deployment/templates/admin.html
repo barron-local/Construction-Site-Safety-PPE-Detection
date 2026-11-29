@@ -1723,7 +1723,7 @@ function closeImgModal() {
 }
 
 async function openEmployeeHistoryModal(code, empName = '') {
-  $('empHistoryTitle').textContent = `ประวัติการตรวจ: ${code}`;
+  $('empHistoryTitle').textContent = 'ประวัติการตรวจ';
   $('empHistorySubtitle').textContent = empName ? `ชื่อ-นามสกุล: ${empName}` : `รหัสพนักงาน: ${code}`;
   $('empHistoryAvatarImg').src = `/api/employees/${encodeURIComponent(code)}/photo`;
   $('empHistoryStats').innerHTML = '';
