@@ -57,6 +57,7 @@ DEFAULT_SETTINGS = {
     'device': 'gpu',
     'selected_model': 'yolov8s_master',  # 'yolov8s_master' (โมเดลเดิมเสถียร), 'yolo11m_custom_sota', 'yolo11x_sota'
     'kiosk_pass_history_mode': 'latest',  # 'latest' or 'all'
+    'save_fail_image': True,  # บันทึกภาพถ่ายลงฐานข้อมูลเมื่อผลตรวจไม่ผ่าน (True/False)
     'show_test_scenarios': False,  # ควบคุมการแสดงผลแถบเลือกภาพทดสอบจำลองบนหน้า /kiosk
     'line_notify': {
         'enabled': True,
@@ -561,14 +562,18 @@ def generate_frames(clean=False):
             
             annotated_frame = ppe_stabilizer.render(frame, stabilized_dets, summary, show_top_banner=(not clean))
             if logged:
-                # บันทึกภาพลงฐานข้อมูล (ทั้ง pass และ fail เพื่อหลักฐานการตรวจสอบ)
+                is_pass = (logged['result'] == 'pass')
+                save_fail_img = current_settings.get('save_fail_image', True)
+                
+                # เข้ารหัสภาพ JPEG สำหรับการบันทึกและส่งแจ้งเตือน
                 ok_jpg, jpg = cv2.imencode('.jpg', annotated_frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
                 jpg_bytes = jpg.tobytes() if ok_jpg else None
-                if jpg_bytes:
+                
+                # เงื่อนไขการบันทึกภาพลงฐานข้อมูล: บันทึกเสมอถ้าผ่าน (pass) แต่ถ้าไม่ผ่าน (fail) จะขึ้นกับตั้งค่า save_fail_image
+                if jpg_bytes and (is_pass or save_fail_img):
                     checklog.save_image(logged['id'], jpg_bytes)
                 
                 # ส่งแจ้งเตือน LINE Messaging API (Flex Message Minimal Notion Style)
-                is_pass = (logged['result'] == 'pass')
                 line_notifier.notify_check_result(
                     log_id=logged['id'],
                     worker_id=logged.get('code'),

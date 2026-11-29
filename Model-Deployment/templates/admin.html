@@ -468,6 +468,14 @@
 
           <div class="form-group">
             <label style="cursor: pointer; display: flex; align-items: center; gap: .5rem; font-weight: 600;">
+              <input type="checkbox" id="saveFailImage" onchange="switchSaveFailImageQuick()" checked>
+              บันทึกภาพถ่ายเมื่อผลตรวจไม่ผ่าน (Save Snapshot on FAIL)
+            </label>
+            <div class="form-hint">หากเปิดไว้ ระบบจะบันทึกภาพหลักฐานเมื่อตรวจพบผู้ไม่สวมใส่อุปกรณ์ความปลอดภัยลงในฐานข้อมูล (หากปิดไว้ จะบันทึกเฉพาะกรณีที่ผ่านเท่านั้น เพื่อประหยัดพื้นที่จัดเก็บ)</div>
+          </div>
+
+          <div class="form-group">
+            <label style="cursor: pointer; display: flex; align-items: center; gap: .5rem; font-weight: 600;">
               <input type="checkbox" id="showTestScenarios" onchange="switchTestScenariosQuick()">
               แสดงแถบเลือกภาพทดสอบจำลอง (Virtual Test Scenarios) บนหน้า Kiosk
             </label>
@@ -530,7 +538,13 @@
 
     <section>
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:10px;">
-        <h2 style="margin:0;">ประวัติการตรวจล่าสุด (Recent Check Logs)</h2>
+        <div>
+          <h2 style="margin:0 0 4px 0;">ประวัติการตรวจล่าสุด (Recent Check Logs)</h2>
+          <label style="cursor: pointer; display: inline-flex; align-items: center; gap: .5rem; font-size: 0.82rem; color: #475569; font-weight: 500;">
+            <input type="checkbox" id="saveFailImageLogsTab" onchange="switchSaveFailImageFromLogsTab(this.checked)" checked>
+            บันทึกภาพถ่ายหลักฐานเมื่อผลตรวจไม่ผ่าน (Save Snapshot on FAIL)
+          </label>
+        </div>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <button id="btnDeleteSelectedLogs" style="background:#fff; border:1px solid #f97316; color:#f97316; padding:6px 14px; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer; display:none; align-items:center; gap:6px; transition:all 0.15s ease;"
                   onmouseover="this.style.background='#f97316'; this.style.color='#fff';"
@@ -1083,6 +1097,42 @@ async function switchTestScenariosQuick() {
   }
 }
 
+async function setSaveFailImageState(enabled) {
+  if ($('saveFailImage')) $('saveFailImage').checked = enabled;
+  if ($('saveFailImageLogsTab')) $('saveFailImageLogsTab').checked = enabled;
+
+  const updated = {
+    ...currentConfig,
+    save_fail_image: enabled
+  };
+
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updated)
+    });
+    if (res.ok) {
+      currentConfig = updated;
+      try {
+        localStorage.setItem('ppe_admin_settings', JSON.stringify(updated));
+      } catch (err) {}
+      showToast(enabled ? 'เปิดการบันทึกภาพถ่ายเมื่อผลตรวจไม่ผ่านแล้ว (มีผลทันที)' : 'ปิดการบันทึกภาพถ่ายเมื่อผลตรวจไม่ผ่านแล้ว (จะบันทึกเฉพาะผ่าน)', true);
+    }
+  } catch (e) {
+    console.error('Error switching save fail image setting:', e);
+  }
+}
+
+function switchSaveFailImageQuick() {
+  const enabled = $('saveFailImage') ? $('saveFailImage').checked : true;
+  setSaveFailImageState(enabled);
+}
+
+function switchSaveFailImageFromLogsTab(enabled) {
+  setSaveFailImageState(enabled);
+}
+
 function syncPreviewChecklist() {
   const h = $('ppeHelmet') ? $('ppeHelmet').checked : true;
   const v = $('ppeVest') ? $('ppeVest').checked : true;
@@ -1217,6 +1267,11 @@ async function loadSettings() {
       $('showTestScenarios').checked = !!currentConfig.show_test_scenarios;
     }
 
+    // Save fail image toggle
+    const saveFail = currentConfig.save_fail_image !== false;
+    if ($('saveFailImage')) $('saveFailImage').checked = saveFail;
+    if ($('saveFailImageLogsTab')) $('saveFailImageLogsTab').checked = saveFail;
+
     // PPE checkboxes
     const ppe = currentConfig.required_ppe || {};
     $('ppeHelmet').checked = ppe.helmet !== false;
@@ -1260,6 +1315,7 @@ async function saveCameraSettings(e) {
     camera_height: h,
     device: $('renderDeviceSelect').value,
     kiosk_pass_history_mode: $('passHistoryModeSelect') ? $('passHistoryModeSelect').value : 'latest',
+    save_fail_image: $('saveFailImage') ? $('saveFailImage').checked : true,
     show_test_scenarios: $('showTestScenarios') ? $('showTestScenarios').checked : false,
     required_ppe: {
       helmet: $('ppeHelmet').checked,
