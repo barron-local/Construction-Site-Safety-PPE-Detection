@@ -116,6 +116,7 @@ class DiscordNotifier:
             {"name": "รหัสพนักงาน", "value": f"`{worker_id or 'ไม่ระบุ'}`", "inline": True},
             {"name": "ชื่อ-นามสกุล", "value": worker_name or "-", "inline": True},
             {"name": "สถานะการเข้าพื้นที่", "value": f"**{status_text}**", "inline": True},
+            {"name": "วัน-เวลาที่ตรวจ", "value": now_str, "inline": False},
         ]
 
         # Checklist PPE
@@ -145,7 +146,7 @@ class DiscordNotifier:
             "color": color,
             "fields": fields,
             "footer": {
-                "text": f"ID #LOG-{log_id} • เวลา: {now_str}" if log_id else f"PPE SYSTEM MONITOR • {now_str}"
+                "text": f"ID #LOG-{log_id}" if log_id else "PPE SYSTEM MONITOR"
             }
         }
 
