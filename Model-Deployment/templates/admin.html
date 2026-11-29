@@ -232,13 +232,20 @@
   }
   .modal-box.notion-dialog {
     max-width: 440px;
+    width: 90%;
+    margin: 0 auto;
     padding: 1.75rem 1.75rem 1.5rem;
     text-align: center;
     border: 1px solid #e2e8f0;
     box-shadow: 0 20px 40px rgba(0, 0, 0, 0.16);
     border-radius: 12px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
   }
   .notion-dialog-title {
+    width: 100%;
     font-size: 1.15rem;
     font-weight: 700;
     color: #1e293b;
@@ -250,6 +257,10 @@
     text-align: center;
   }
   .notion-dialog-desc {
+    width: 100%;
+    max-width: 380px;
+    margin-left: auto;
+    margin-right: auto;
     font-size: 0.88rem;
     color: #64748b;
     line-height: 1.55;
@@ -258,16 +269,20 @@
     text-align: center;
   }
   .notion-dialog-btns {
+    width: 100%;
     display: flex;
     justify-content: center;
     gap: 0.75rem;
   }
   .notion-dialog-btns button {
-    padding: 0.55rem 1.1rem;
+    flex: 1;
+    max-width: 140px;
+    padding: 0.6rem 1rem;
     border-radius: 6px;
     font-size: 0.85rem;
     font-weight: 600;
     cursor: pointer;
+    text-align: center;
     transition: all 0.15s ease;
   }
   .btn-dialog-cancel {
@@ -799,8 +814,8 @@
   <div class="modal-box notion-dialog">
     <div class="notion-dialog-title" id="notionDialogTitle">แจ้งเตือน</div>
     <div class="notion-dialog-desc" id="notionDialogDesc">ข้อความ</div>
-    <div id="notionDialogImageWrap" style="display:none; margin-bottom:1.25rem; background:#1e293b; border-radius:8px; overflow:hidden; aspect-ratio:4/3; max-height:220px; align-items:center; justify-content:center;">
-      <img id="notionDialogImage" src="" alt="ภาพรอบที่เลือก" style="width:100%; height:100%; object-fit:contain; display:block;">
+    <div id="notionDialogImageWrap" style="display:none; width:100%; margin-left:auto; margin-right:auto; margin-bottom:1.25rem; background:#1e293b; border-radius:8px; overflow:hidden; aspect-ratio:4/3; max-height:220px; align-items:center; justify-content:center;">
+      <img id="notionDialogImage" src="" alt="ภาพรอบที่เลือก" style="width:100%; height:100%; object-fit:contain; display:block; margin:0 auto;">
     </div>
     <div class="notion-dialog-btns">
       <button id="notionDialogCancelBtn" class="btn-dialog-cancel" type="button">ยกเลิก</button>
