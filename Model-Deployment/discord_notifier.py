@@ -115,34 +115,37 @@ class DiscordNotifier:
         fields = [
             {"name": "รหัสพนักงาน", "value": f"`{worker_id or 'ไม่ระบุ'}`", "inline": True},
             {"name": "ชื่อ-นามสกุล", "value": worker_name or "-", "inline": True},
-            {"name": "สถานะการเข้าพื้นที่", "value": f"**{status_text}**", "inline": True},
-            {"name": "วัน-เวลาที่ตรวจ", "value": now_str, "inline": False},
+            {"name": "วัน-เวลา", "value": now_str, "inline": True},
+            {"name": "สถานะ", "value": f"**{status_text}**", "inline": False},
         ]
 
-        # Checklist PPE
-        checklist_lines = []
+        # Checklist PPE ให้เหมือนใน LINE (แสดงเป็น Field แยกชิ้น ชัดเจน เรียบหรู)
         if req.get('helmet', True):
             has_helmet = not any('helmet' in m or 'hardhat' in m for m in missing_set)
-            checklist_lines.append(f"{' [x] ' if has_helmet else ' [ ] '} หมวกนิรภัย (Hardhat): {'สวมใส่เรียบร้อย' if has_helmet else 'ไม่พบอุปกรณ์'}")
+            fields.append({
+                "name": "หมวกนิรภัย (Hardhat)",
+                "value": "🟢 สวมใส่เรียบร้อย" if has_helmet else "🔴 ไม่พบอุปกรณ์",
+                "inline": True
+            })
 
         if req.get('vest', True):
             has_vest = not any('vest' in m for m in missing_set)
-            checklist_lines.append(f"{' [x] ' if has_vest else ' [ ] '} เสื้อสะท้อนแสง (Safety Vest): {'สวมใส่เรียบร้อย' if has_vest else 'ไม่พบอุปกรณ์'}")
+            fields.append({
+                "name": "เสื้อสะท้อนแสง (Safety Vest)",
+                "value": "🟢 สวมใส่เรียบร้อย" if has_vest else "🔴 ไม่พบอุปกรณ์",
+                "inline": True
+            })
 
         if req.get('mask', False):
             has_mask = not any('mask' in m for m in missing_set)
-            checklist_lines.append(f"{' [x] ' if has_mask else ' [ ] '} หน้ากากอนามัย (Mask): {'สวมใส่เรียบร้อย' if has_mask else 'ไม่พบอุปกรณ์'}")
-
-        if checklist_lines:
             fields.append({
-                "name": "รายการตรวจสอบอุปกรณ์ PPE",
-                "value": "```text\n" + "\n".join(checklist_lines) + "\n```",
-                "inline": False
+                "name": "หน้ากากอนามัย (Mask)",
+                "value": "🟢 สวมใส่เรียบร้อย" if has_mask else "🔴 ไม่พบอุปกรณ์",
+                "inline": True
             })
 
         embed = {
             "title": "PPE Detection System",
-            "description": f"บันทึกผลการตรวจสอบความปลอดภัยของพนักงาน ณ จุดตรวจ",
             "color": color,
             "fields": fields,
             "footer": {
