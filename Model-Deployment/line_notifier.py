@@ -38,29 +38,42 @@ class LineNotifier:
             }
         return {'required_ppe': {'helmet': True, 'vest': True, 'mask': False}}
 
-    def upload_to_imgur_anonymous(self, jpg_bytes):
+    def upload_image_to_public_cdn(self, jpg_bytes):
         """
-        อัปโหลดภาพแบบ Anonymous ขึ้น Imgur เพื่อให้ได้ HTTPS URL สำหรับใส่ใน LINE Flex Message
-        (LINE บังคับว่า URL รูปใน Flex Bubble ต้องเป็น HTTPS และเข้าถึงจากภายนอกได้)
+        อัปโหลดภาพ Snapshot แบบ Anonymous ขึ้น Public CDN อัตโนมัติ (รองรับ Catbox.moe ฟรี 100% ไม่จำกัด)
+        เพื่อให้ได้ Direct HTTPS URL สำหรับแสดงบน LINE Flex Message
         """
+        if not jpg_bytes:
+            return None
         try:
-            b64_data = base64.b64encode(jpg_bytes).decode('utf-8')
-            payload = json.dumps({'image': b64_data, 'type': 'base64'}).encode('utf-8')
-            # Client-ID มาตรฐานสำหรับ Anonymous Upload
+            import uuid
+            import ssl
+            boundary = uuid.uuid4().hex
+            parts = []
+            parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="reqtype"\r\n\r\nfileupload\r\n'.encode('utf-8'))
+            parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="fileToUpload"; filename="ppe_snapshot.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'.encode('utf-8'))
+            parts.append(jpg_bytes)
+            parts.append(f'\r\n--{boundary}--\r\n'.encode('utf-8'))
+            body = b''.join(parts)
+            
             req = urllib.request.Request(
-                IMGUR_UPLOAD_URL,
-                data=payload,
+                'https://catbox.moe/user/api.php',
+                data=body,
                 headers={
-                    'Authorization': 'Client-ID 546c25a59c58ad7',
-                    'Content-Type': 'application/json'
+                    'Content-Type': f'multipart/form-data; boundary={boundary}',
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
                 }
             )
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                res_data = json.loads(resp.read().decode('utf-8'))
-                if res_data.get('success'):
-                    return res_data['data']['link']
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            with urllib.request.urlopen(req, timeout=12, context=ctx) as r:
+                url = r.read().decode('utf-8').strip()
+                if url.startswith('http'):
+                    print(f"[LineNotifier] Public CDN upload success: {url}")
+                    return url
         except Exception as e:
-            print(f"[LineNotifier] Imgur upload failed/skipped: {e}")
+            print(f"[LineNotifier] CDN upload error: {e}")
         return None
 
     def build_notion_flex_bubble(self, title, worker_id, worker_name, timestamp, status_text, is_pass, items, image_url=None, log_id=None):
@@ -356,8 +369,8 @@ class LineNotifier:
                 # จัดการ URL รูปภาพ
                 image_url = None
                 if jpg_bytes:
-                    # 1. พยายามอัปโหลดขึ้น Imgur เพื่อให้ได้ Public HTTPS
-                    image_url = self.upload_to_imgur_anonymous(jpg_bytes)
+                    # อัปโหลดภาพ Snapshot ขึ้น Public CDN อัตโนมัติ (เสถียรและเร็วมาก)
+                    image_url = self.upload_image_to_public_cdn(jpg_bytes)
                 
                 # 2. ถ้ามี Public Base URL จาก Cloudflare/Ngrok
                 if not image_url and cfg.get('public_base_url') and log_id:
