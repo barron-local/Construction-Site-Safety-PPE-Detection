@@ -17,6 +17,7 @@ import torch
 import checklog
 import json
 import subprocess
+from line_notifier import LineNotifier
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'N/A'
@@ -35,6 +36,7 @@ kiosk = KioskSession()
 hardware = HardwareLink()
 checklog.init()
 recorder = checklog.CheckRecorder()
+line_notifier = LineNotifier(settings_provider=lambda: current_settings)
 ppe_stabilizer = PPETemporalStabilizer(iou_match_thresh=0.35, max_grace_frames=5, alpha=0.72)
 
 SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'settings.json')
@@ -548,10 +550,23 @@ def generate_frames(clean=False):
             is_compliant = summary['is_compliant'] if summary['has_person'] else compliance_checker.check_compliance(instance_result, dev_mode)
             
             annotated_frame = ppe_stabilizer.render(frame, stabilized_dets, summary, show_top_banner=(not clean))
-            if logged and logged['result'] == 'pass':  # เก็บภาพตอนตรวจผ่านลงฐานข้อมูล
+            if logged:
+                # บันทึกภาพลงฐานข้อมูล (ทั้ง pass และ fail เพื่อหลักฐานการตรวจสอบ)
                 ok_jpg, jpg = cv2.imencode('.jpg', annotated_frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
-                if ok_jpg:
-                    checklog.save_image(logged['id'], jpg.tobytes())
+                jpg_bytes = jpg.tobytes() if ok_jpg else None
+                if jpg_bytes:
+                    checklog.save_image(logged['id'], jpg_bytes)
+                
+                # ส่งแจ้งเตือน LINE Messaging API (Flex Message Minimal Notion Style)
+                is_pass = (logged['result'] == 'pass')
+                line_notifier.notify_check_result(
+                    log_id=logged['id'],
+                    worker_id=logged.get('code'),
+                    worker_name=logged.get('name'),
+                    is_pass=is_pass,
+                    missing_list=logged.get('missing', []),
+                    jpg_bytes=jpg_bytes
+                )
             
             current_time = time.time()
             
@@ -937,6 +952,18 @@ def update_settings():
             return jsonify({'status': 'success', 'message': 'บันทึกการตั้งค่าเรียบร้อยแล้ว'})
         else:
             return jsonify({'status': 'error', 'message': 'Failed to save settings to file'}), 500
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+@app.route('/api/line/test', methods=['POST'])
+def api_test_line_notify():
+    """ส่งข้อความทดสอบเข้า LINE Messaging API"""
+    try:
+        ok, msg = line_notifier.send_test_message()
+        if ok:
+            return jsonify({'status': 'success', 'message': 'ส่งข้อความทดสอบไปยัง LINE สำเร็จ'})
+        else:
+            return jsonify({'status': 'error', 'message': f'ส่งไม่สำเร็จ: {msg}'}), 400
     except Exception as e:
         return jsonify({'status': 'error', 'message': str(e)}), 500
 

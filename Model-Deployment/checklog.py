@@ -149,7 +149,7 @@ class CheckRecorder:
             if s == 'checking' and self.prev == 'idle' and self.code and time.time() - self.code_time > CODE_TTL:
                 self.code = None
             if self.prev == 'checking' and s in ('pass', 'fail'):
-                logged = {'id': log_check(self.code, s, st['missing']), 'result': s}
+                logged = {'id': log_check(self.code, s, st.get('missing', [])), 'result': s, 'code': self.code, 'name': self.name, 'missing': st.get('missing', [])}
             if s == 'idle' and self.prev != 'idle':
                 self.code = None  # จบรอบแล้ว คนถัดไปต้องแสดงรหัสใหม่
             self.prev = s

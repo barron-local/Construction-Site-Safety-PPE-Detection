@@ -299,6 +299,7 @@
     <button class="tab-btn active" onclick="switchTab('cam')">ตั้งค่ากล้อง & สแกน Kiosk</button>
     <button class="tab-btn" onclick="switchTab('logs')">บันทึกผลตรวจ (Logs)</button>
     <button class="tab-btn" onclick="switchTab('emp')">จัดการพนักงาน (Employees)</button>
+    <button class="tab-btn" onclick="switchTab('line')">แจ้งเตือน LINE Bot</button>
   </div>
 </div>
 
@@ -454,6 +455,106 @@
         <tbody id="emps"></tbody>
       </table>
     </section>
+  </div>
+
+  <!-- TAB 4: LINE Bot Messaging API Settings -->
+  <div id="pane-line" class="tab-pane">
+    <div class="grid-2">
+      <section>
+        <h2>การตั้งค่าแจ้งเตือน LINE Bot (Messaging API)</h2>
+        <p style="font-size:0.9rem; color:var(--text-subtle); margin-bottom:1.25rem;">
+          ส่งรายงานการตรวจสไตล์ <strong>Minimal Notion</strong> เข้าสมาร์ตโฟนของเจ้าหน้าที่ความปลอดภัย (จป.) หรือกลุ่มไลน์แบบ Real-time
+        </p>
+
+        <form id="lineForm" onsubmit="saveLineSettings(event)">
+          <div class="form-group" style="background:#f8fafc; padding:1rem; border-radius:8px; border:1px solid var(--border);">
+            <label style="display:flex; align-items:center; gap:0.5rem; font-weight:600; cursor:pointer;">
+              <input type="checkbox" id="lineEnabled" style="width:1.2rem; height:1.2rem;">
+              เปิดใช้งานการแจ้งเตือนผ่าน LINE Bot (Enable Notifications)
+            </label>
+            <div class="form-hint" style="margin-left:1.7rem;">เมื่อเปิดใช้งาน ระบบจะส่งข้อความแจ้งเตือนเมื่อตรวจจับ PPE เสร็จสิ้นในแต่ละรอบ</div>
+          </div>
+
+          <div class="form-group">
+            <label for="lineChannelToken">Channel Access Token (Long-lived):</label>
+            <input type="password" id="lineChannelToken" placeholder="วาง Channel Access Token จาก LINE Developers Console ที่นี่" style="font-family:monospace; font-size:0.85rem;">
+            <div class="form-hint">รับได้จาก <code>LINE Developers Console &gt; Messaging API &gt; Channel access token</code></div>
+          </div>
+
+          <div class="form-group">
+            <label for="lineDestId">Destination ID (User ID หรือ Group ID):</label>
+            <input type="text" id="lineDestId" placeholder="เช่น U1234567890abcdef... หรือ C1234567890abcdef..." style="font-family:monospace; font-size:0.85rem;">
+            <div class="form-hint">Your User ID ดูได้จากแท็บ <code>Basic settings</code> ในหน้า LINE Developers Console</div>
+          </div>
+
+          <div class="form-group">
+            <label style="font-weight:600; margin-bottom:0.5rem; display:block;">เงื่อนไขการส่งแจ้งเตือน (Event Triggers):</label>
+            <div style="display:flex; flex-direction:column; gap:0.5rem; padding-left:0.25rem;">
+              <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.95rem; cursor:pointer;">
+                <input type="checkbox" id="lineNotifyPass" checked>
+                แจ้งเตือนเมื่อตรวจผ่าน (PASS - สวมอุปกรณ์ครบถ้วน)
+              </label>
+              <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.95rem; cursor:pointer;">
+                <input type="checkbox" id="lineNotifyFail" checked>
+                แจ้งเตือนเมื่อไม่ผ่าน (FAIL - อุปกรณ์ไม่ครบ / ฝ่าฝืน)
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="linePublicUrl">Public Base URL สำหรับส่งภาพแนบ (ตัวเลือกเสริม):</label>
+            <input type="text" id="linePublicUrl" placeholder="เช่น https://your-domain.ngrok-free.app หรือปล่อยว่างไว้">
+            <div class="form-hint">หากปล่อยว่างไว้ ระบบจะอัปโหลดภาพ Snapshot แบบ Anonymous ผ่าน Imgur อัตโนมัติเพื่อให้ LINE โหลดรูปได้</div>
+          </div>
+
+          <div style="display:flex; gap:1rem; margin-top:1.5rem; align-items:center;">
+            <button type="submit" class="btn" style="background:var(--blue); color:#fff; padding:0.6rem 1.5rem; border:none; border-radius:6px; font-weight:600; cursor:pointer;">
+              บันทึกการตั้งค่า LINE
+            </button>
+            <button type="button" onclick="testLineNotification()" class="btn" style="background:#475569; color:#fff; padding:0.6rem 1.25rem; border:none; border-radius:6px; font-weight:500; cursor:pointer;">
+              ส่งข้อความทดสอบ (Test Push)
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section>
+        <h2>ตัวอย่างข้อความสไตล์ Minimal Notion</h2>
+        <div style="background:#f1f5f9; padding:1.25rem; border-radius:12px; border:1px solid #cbd5e1;">
+          <div style="background:#ffffff; border-radius:8px; border:1px solid #e2e8f0; overflow:hidden; max-width:320px; margin:0 auto; box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">
+            <div style="background:#334155; height:140px; display:flex; align-items:center; justify-content:center; color:#94a3b8; font-size:0.85rem; font-family:monospace;">
+              [ FULL SNAPSHOT IMAGE ]
+            </div>
+            <div style="padding:14px;">
+              <div style="font-weight:700; font-size:0.95rem; color:#1e293b; margin-bottom:10px;">PPE Verification Passed</div>
+              <div style="font-size:0.75rem; font-family:monospace; color:#475569; line-height:1.6;">
+                <div>Worker ID : <span style="font-weight:600; color:#0f172a;">EMP-0428</span></div>
+                <div>Full Name : Somchai Jaidee</div>
+                <div>Timestamp : 2026-11-29 10:55:12</div>
+                <div>Status    : <span style="color:#16a34a; font-weight:700;">ACCESS GRANTED</span></div>
+              </div>
+              <div style="margin-top:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:6px 8px; font-size:0.7rem; font-family:monospace;">
+                <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
+                  <span>Hardhat (Safety Helmet)</span>
+                  <span style="color:#16a34a; font-weight:bold;">VERIFIED</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
+                  <span>High-Visibility Vest</span>
+                  <span style="color:#16a34a; font-weight:bold;">VERIFIED</span>
+                </div>
+                <div style="display:flex; justify-content:space-between;">
+                  <span>Face / Dust Mask</span>
+                  <span style="color:#16a34a; font-weight:bold;">VERIFIED</span>
+                </div>
+              </div>
+            </div>
+            <div style="background:#f8fafc; border-top:1px solid #e2e8f0; padding:6px 12px; font-size:0.65rem; color:#94a3b8; text-align:right; font-family:monospace;">
+              ID #LOG-1082
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
   </div>
 
 </main>
@@ -825,6 +926,15 @@ async function loadSettings() {
     $('ppeVest').checked = ppe.vest !== false;
     $('ppeMask').checked = !!ppe.mask;
 
+    // LINE Notification settings
+    const lineCfg = currentConfig.line_notify || {};
+    if ($('lineEnabled')) $('lineEnabled').checked = !!lineCfg.enabled;
+    if ($('lineChannelToken')) $('lineChannelToken').value = lineCfg.channel_token || '';
+    if ($('lineDestId')) $('lineDestId').value = lineCfg.destination_id || '';
+    if ($('lineNotifyPass')) $('lineNotifyPass').checked = lineCfg.notify_on_pass !== false;
+    if ($('lineNotifyFail')) $('lineNotifyFail').checked = lineCfg.notify_on_fail !== false;
+    if ($('linePublicUrl')) $('linePublicUrl').value = lineCfg.public_base_url || '';
+
     await refreshDevices();
   } catch (e) {
     console.error('Failed to load settings:', e);
@@ -873,6 +983,77 @@ async function saveCameraSettings(e) {
     }
   } catch (err) {
     showToast('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์', false);
+  }
+}
+
+// Save LINE notification settings
+async function saveLineSettings(e) {
+  e.preventDefault();
+  const lineCfg = {
+    enabled: $('lineEnabled').checked,
+    channel_token: ($('lineChannelToken').value || '').trim(),
+    destination_id: ($('lineDestId').value || '').trim(),
+    notify_on_pass: $('lineNotifyPass').checked,
+    notify_on_fail: $('lineNotifyFail').checked,
+    public_base_url: ($('linePublicUrl').value || '').trim()
+  };
+
+  const updated = {
+    ...currentConfig,
+    line_notify: lineCfg
+  };
+
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updated)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      currentConfig = updated;
+      try {
+        localStorage.setItem('ppe_admin_settings', JSON.stringify(updated));
+      } catch (err) {}
+      showToast('บันทึกการตั้งค่า LINE Bot แจ้งเตือนเรียบร้อยแล้ว', true);
+    } else {
+      showToast('บันทึกไม่สำเร็จ: ' + (data.message || 'ข้อผิดพลาด'), false);
+    }
+  } catch (err) {
+    showToast('เกิดข้อผิดพลาดในการบันทึกการตั้งค่า LINE', false);
+  }
+}
+
+// Test LINE notification push
+async function testLineNotification() {
+  const token = ($('lineChannelToken').value || '').trim();
+  const destId = ($('lineDestId').value || '').trim();
+
+  if (!token || !destId) {
+    alert('กรุณากรอก Channel Access Token และ Destination ID ให้ครบถ้วนก่อนทดสอบ');
+    return;
+  }
+
+  // บันทึกการตั้งค่าปัจจุบันก่อนยิงทดสอบ
+  await saveLineSettings({ preventDefault: () => {} });
+
+  showToast('กำลังส่งข้อความทดสอบไปยัง LINE Bot...', true);
+  try {
+    const res = await fetch('/api/line/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    const data = await res.json();
+    if (res.ok) {
+      alert('ส่งข้อความทดสอบไปยัง LINE สำเร็จแล้ว! ตรวจสอบที่แอป LINE ของคุณได้เลย');
+      showToast('ส่งข้อความทดสอบสำเร็จแล้ว (Success)', true);
+    } else {
+      alert('ส่งไม่สำเร็จ: ' + (data.message || 'Error'));
+      showToast('ส่งไม่สำเร็จ: ' + (data.message || 'Error'), false);
+    }
+  } catch (err) {
+    alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์: ' + err);
+    showToast('เกิดข้อผิดพลาดในการทดสอบ LINE', false);
   }
 }
 

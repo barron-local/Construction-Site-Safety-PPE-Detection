@@ -1,0 +1,352 @@
+import base64
+import json
+import os
+import threading
+import time
+import urllib.request
+import urllib.error
+
+LINE_API_PUSH_URL = "https://api.line.me/v2/bot/message/push"
+IMGUR_UPLOAD_URL = "https://api.imgur.com/3/image"
+
+class LineNotifier:
+    """
+    LineNotifier สำหรับส่งการแจ้งเตือนผลตรวจ PPE ผ่าน LINE Messaging API
+    ด้วยเลย์เอาต์ Minimal Notion Style (No Emoji) พร้อมรูปถ่าย
+    """
+    def __init__(self, settings_provider=None):
+        self.settings_provider = settings_provider
+
+    def _get_config(self):
+        if self.settings_provider:
+            s = self.settings_provider()
+            line_cfg = s.get('line_notify', {})
+            return {
+                'enabled': line_cfg.get('enabled', False),
+                'channel_token': line_cfg.get('channel_token', '').strip(),
+                'destination_id': line_cfg.get('destination_id', '').strip(),
+                'notify_on_pass': line_cfg.get('notify_on_pass', True),
+                'notify_on_fail': line_cfg.get('notify_on_fail', True),
+                'public_base_url': line_cfg.get('public_base_url', '').strip()
+            }
+        return {}
+
+    def upload_to_imgur_anonymous(self, jpg_bytes):
+        """
+        อัปโหลดภาพแบบ Anonymous ขึ้น Imgur เพื่อให้ได้ HTTPS URL สำหรับใส่ใน LINE Flex Message
+        (LINE บังคับว่า URL รูปใน Flex Bubble ต้องเป็น HTTPS และเข้าถึงจากภายนอกได้)
+        """
+        try:
+            b64_data = base64.b64encode(jpg_bytes).decode('utf-8')
+            payload = json.dumps({'image': b64_data, 'type': 'base64'}).encode('utf-8')
+            # Client-ID มาตรฐานสำหรับ Anonymous Upload
+            req = urllib.request.Request(
+                IMGUR_UPLOAD_URL,
+                data=payload,
+                headers={
+                    'Authorization': 'Client-ID 546c25a59c58ad7',
+                    'Content-Type': 'application/json'
+                }
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                res_data = json.loads(resp.read().decode('utf-8'))
+                if res_data.get('success'):
+                    return res_data['data']['link']
+        except Exception as e:
+            print(f"[LineNotifier] Imgur upload failed/skipped: {e}")
+        return None
+
+    def build_notion_flex_bubble(self, title, worker_id, worker_name, timestamp, status_text, is_pass, items, image_url=None, log_id=None):
+        """
+        สร้าง Flex Bubble Container สไตล์ Ultra Minimal Notion Style (No Emoji)
+        """
+        status_color = "#1E6637" if is_pass else "#C0392B"
+        
+        # กล่อง Properties
+        prop_rows = [
+            {
+                "type": "box",
+                "layout": "horizontal",
+                "contents": [
+                    {"type": "text", "text": "Worker ID", "size": "xs", "color": "#787774", "flex": 3},
+                    {"type": "text", "text": str(worker_id or "UNREGISTERED"), "size": "xs", "color": "#37352F", "weight": "bold", "flex": 5}
+                ]
+            }
+        ]
+        
+        if worker_name:
+            prop_rows.append({
+                "type": "box",
+                "layout": "horizontal",
+                "contents": [
+                    {"type": "text", "text": "Full Name", "size": "xs", "color": "#787774", "flex": 3},
+                    {"type": "text", "text": str(worker_name), "size": "xs", "color": "#37352F", "flex": 5}
+                ]
+            })
+
+        prop_rows.extend([
+            {
+                "type": "box",
+                "layout": "horizontal",
+                "contents": [
+                    {"type": "text", "text": "Timestamp", "size": "xs", "color": "#787774", "flex": 3},
+                    {"type": "text", "text": str(timestamp), "size": "xs", "color": "#37352F", "flex": 5}
+                ]
+            },
+            {
+                "type": "box",
+                "layout": "horizontal",
+                "contents": [
+                    {"type": "text", "text": "Status", "size": "xs", "color": "#787774", "flex": 3},
+                    {"type": "text", "text": status_text, "size": "xs", "color": status_color, "weight": "bold", "flex": 5}
+                ]
+            }
+        ])
+
+        # กล่อง Checklist อุปกรณ์
+        checklist_items = []
+        for item_name, state in items:
+            is_verified = (state.upper() == "VERIFIED")
+            pill_bg = "#E8F5E9" if is_verified else "#FFEBEE"
+            pill_color = "#2E7D32" if is_verified else "#C62828"
+            
+            checklist_items.append({
+                "type": "box",
+                "layout": "horizontal",
+                "alignItems": "center",
+                "contents": [
+                    {"type": "text", "text": item_name, "size": "xxs", "color": "#37352F", "flex": 7},
+                    {
+                        "type": "box",
+                        "layout": "vertical",
+                        "backgroundColor": pill_bg,
+                        "cornerRadius": "3px",
+                        "paddingStart": "6px",
+                        "paddingEnd": "6px",
+                        "paddingTop": "2px",
+                        "paddingBottom": "2px",
+                        "contents": [
+                            {"type": "text", "text": state, "size": "xxs", "color": pill_color, "weight": "bold", "align": "center"}
+                        ]
+                    }
+                ]
+            })
+
+        bubble = {
+            "type": "bubble",
+            "size": "mega",
+            "body": {
+                "type": "box",
+                "layout": "vertical",
+                "paddingAll": "16px",
+                "backgroundColor": "#FFFFFF",
+                "contents": [
+                    {
+                        "type": "text",
+                        "text": title,
+                        "weight": "bold",
+                        "size": "md",
+                        "color": "#37352F",
+                        "margin": "none"
+                    },
+                    {
+                        "type": "box",
+                        "layout": "vertical",
+                        "margin": "md",
+                        "spacing": "sm",
+                        "contents": prop_rows
+                    },
+                    {
+                        "type": "box",
+                        "layout": "vertical",
+                        "margin": "md",
+                        "backgroundColor": "#F7F6F3",
+                        "borderColor": "#E9E9E8",
+                        "borderWidth": "1px",
+                        "cornerRadius": "6px",
+                        "paddingAll": "10px",
+                        "spacing": "xs",
+                        "contents": checklist_items
+                    }
+                ]
+            },
+            "footer": {
+                "type": "box",
+                "layout": "horizontal",
+                "paddingStart": "16px",
+                "paddingEnd": "16px",
+                "paddingTop": "8px",
+                "paddingBottom": "8px",
+                "backgroundColor": "#FAFAFA",
+                "borderColor": "#E9E9E8",
+                "borderWidth": "1px",
+                "contents": [
+                    {
+                        "type": "text",
+                        "text": f"ID #LOG-{log_id}" if log_id else "PPE SYSTEM MONITOR",
+                        "size": "xxs",
+                        "color": "#9B9A97",
+                        "align": "end"
+                    }
+                ]
+            }
+        }
+
+        # ถ้ามีรูปภาพ ให้ใส่ Hero Section ด้านบนสุด
+        if image_url:
+            bubble["hero"] = {
+                "type": "image",
+                "url": image_url,
+                "size": "full",
+                "aspectRatio": "20:11",
+                "aspectMode": "cover"
+            }
+
+        return bubble
+
+    def send_push_message(self, messages):
+        """
+        ส่งคำสั่ง Push Message ผ่าน LINE Messaging API
+        """
+        cfg = self._get_config()
+        token = cfg.get('channel_token')
+        dest_id = cfg.get('destination_id')
+
+        if not token or not dest_id:
+            print("[LineNotifier] Aborted: Token or Destination ID is missing")
+            return False, "Token or Destination ID missing"
+
+        payload = {
+            "to": dest_id,
+            "messages": messages if isinstance(messages, list) else [messages]
+        }
+
+        req = urllib.request.Request(
+            LINE_API_PUSH_URL,
+            data=json.dumps(payload).encode('utf-8'),
+            headers={
+                'Authorization': f'Bearer {token}',
+                'Content-Type': 'application/json'
+            }
+        )
+
+        try:
+            with urllib.request.urlopen(req, timeout=12) as response:
+                if response.status == 200:
+                    print(f"[LineNotifier] Successfully sent push to {dest_id}")
+                    return True, "Success"
+        except urllib.error.HTTPError as err:
+            err_body = err.read().decode('utf-8', errors='ignore')
+            print(f"[LineNotifier] HTTP Error {err.code}: {err_body}")
+            return False, f"HTTP {err.code}: {err_body}"
+        except Exception as e:
+            print(f"[LineNotifier] Error: {e}")
+            return False, str(e)
+
+        return False, "Unknown response"
+
+    def notify_check_result(self, log_id, worker_id, worker_name, is_pass, missing_list=None, jpg_bytes=None):
+        """
+        เรียกใช้งานเมื่อมีผลตรวจรอบนั้นๆ (Async Thread)
+        """
+        cfg = self._get_config()
+        if not cfg.get('enabled'):
+            return
+
+        if is_pass and not cfg.get('notify_on_pass'):
+            return
+        if not is_pass and not cfg.get('notify_on_fail'):
+            return
+
+        def _worker():
+            try:
+                now_str = time.strftime('%Y-%m-%d %H:%M:%S')
+                title = "PPE Verification Passed" if is_pass else "PPE Verification Failed"
+                status_text = "ACCESS GRANTED" if is_pass else "ACCESS DENIED"
+
+                # กำหนด Checklist อุปกรณ์
+                # อุปกรณ์หลัก: Hardhat, High-Vis Vest, Face Mask
+                items = []
+                missing_set = set([m.lower().strip() for m in (missing_list or [])])
+                
+                # ตรวจว่ามีขาดอะไรบ้าง
+                helmet_state = "MISSING" if any('helmet' in m or 'hardhat' in m for m in missing_set) else "VERIFIED"
+                vest_state = "MISSING" if any('vest' in m for m in missing_set) else "VERIFIED"
+                mask_state = "MISSING" if any('mask' in m for m in missing_set) else "VERIFIED"
+
+                items.append(("Hardhat (Safety Helmet)", helmet_state))
+                items.append(("High-Visibility Vest", vest_state))
+                items.append(("Face / Dust Mask", mask_state))
+
+                # จัดการ URL รูปภาพ
+                image_url = None
+                if jpg_bytes:
+                    # 1. พยายามอัปโหลดขึ้น Imgur เพื่อให้ได้ Public HTTPS
+                    image_url = self.upload_to_imgur_anonymous(jpg_bytes)
+                
+                # 2. ถ้ามี Public Base URL จาก Cloudflare/Ngrok
+                if not image_url and cfg.get('public_base_url') and log_id:
+                    base = cfg.get('public_base_url').rstrip('/')
+                    image_url = f"{base}/api/check-image/{log_id}"
+
+                bubble = self.build_notion_flex_bubble(
+                    title=title,
+                    worker_id=worker_id,
+                    worker_name=worker_name,
+                    timestamp=now_str,
+                    status_text=status_text,
+                    is_pass=is_pass,
+                    items=items,
+                    image_url=image_url,
+                    log_id=log_id
+                )
+
+                flex_msg = {
+                    "type": "flex",
+                    "altText": f"{title} - {worker_id or 'Guest'}",
+                    "contents": bubble
+                }
+
+                self.send_push_message([flex_msg])
+            except Exception as ex:
+                print(f"[LineNotifier] Background notification thread error: {ex}")
+
+        # รันใน Thread แยกเพื่อไม่ให้บล็อกการทำงานของกล้องและ Kiosk
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def send_test_message(self):
+        """
+        ทดสอบยิงข้อความจำลองเข้า LINE
+        """
+        cfg = self._get_config()
+        if not cfg.get('channel_token') or not cfg.get('destination_id'):
+            return False, "กรุณากรอก Channel Access Token และ Destination ID ก่อนทดสอบ"
+
+        now_str = time.strftime('%Y-%m-%d %H:%M:%S')
+        items = [
+            ("Hardhat (Safety Helmet)", "VERIFIED"),
+            ("High-Visibility Vest", "VERIFIED"),
+            ("Face / Dust Mask", "VERIFIED")
+        ]
+        
+        test_img = "https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=700&q=80"
+
+        bubble = self.build_notion_flex_bubble(
+            title="PPE Verification Passed (Test)",
+            worker_id="TEST-001",
+            worker_name="Test Personnel",
+            timestamp=now_str,
+            status_text="ACCESS GRANTED",
+            is_pass=True,
+            items=items,
+            image_url=test_img,
+            log_id=999
+        )
+
+        flex_msg = {
+            "type": "flex",
+            "altText": "LINE Notifier Test Message - PPE System",
+            "contents": bubble
+        }
+
+        return self.send_push_message([flex_msg])

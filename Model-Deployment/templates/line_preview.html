@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LINE Flex Message - Ultra Minimal Notion Style</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-chat: #849ebf; /* LINE Chat background */
+      --notion-bg: #FFFFFF;
+      --notion-subtle-bg: #F7F6F3;
+      --notion-text: #37352F;
+      --notion-secondary: #787774;
+      --notion-border: #E9E9E8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #202124;
+      font-family: 'Inter', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+      padding: 40px 20px;
+      color: #E8EAED;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .preview-header {
+      text-align: center;
+      margin-bottom: 25px;
+      max-width: 600px;
+    }
+
+    .preview-header h1 {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+      color: #FFFFFF;
+    }
+
+    .preview-header p {
+      font-size: 13px;
+      color: #9AA0A6;
+    }
+
+    /* Phone Mockup Canvas */
+    .chat-container {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg-chat);
+      border-radius: 36px;
+      padding: 24px 16px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.4), 0 0 0 10px #2F3136;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .chat-date-divider {
+      align-self: center;
+      background: rgba(0, 0, 0, 0.22);
+      color: #FFFFFF;
+      font-size: 11px;
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-weight: 500;
+    }
+
+    /* LINE Bot Message Outer */
+    .bot-message-wrapper {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    .bot-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 18px;
+      background: #37352F;
+      color: #FFFFFF;
+      font-size: 10px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      font-family: 'Geist Mono', monospace;
+    }
+
+    .bot-content {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-width: 340px;
+    }
+
+    .bot-name {
+      font-size: 11px;
+      color: #1E2833;
+      font-weight: 600;
+      margin-left: 2px;
+    }
+
+    /* Notion Flex Bubble Card */
+    .notion-bubble {
+      background: var(--notion-bg);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+      border: 1px solid rgba(0, 0, 0, 0.06);
+      width: 100%;
+      font-family: 'Inter', -apple-system, sans-serif;
+    }
+
+    /* Clean Image Section */
+    .bubble-image-wrap {
+      width: 100%;
+      height: 190px;
+      background: #25282A;
+      overflow: hidden;
+    }
+
+    .bubble-image-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Card Content */
+    .bubble-body {
+      padding: 16px 16px 14px 16px;
+    }
+
+    .notion-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--notion-text);
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+      line-height: 1.25;
+    }
+
+    /* Properties Table */
+    .notion-properties {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .prop-row {
+      display: grid;
+      grid-template-columns: 88px 1fr;
+      align-items: baseline;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .prop-label {
+      color: var(--notion-secondary);
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .prop-value {
+      color: var(--notion-text);
+      font-weight: 500;
+      font-family: 'Geist Mono', monospace;
+      font-size: 11.5px;
+    }
+
+    .prop-value.highlight-pass {
+      color: #1E6637;
+      font-weight: 600;
+    }
+
+    .prop-value.highlight-fail {
+      color: #C0392B;
+      font-weight: 600;
+    }
+
+    /* Checklist Block */
+    .checklist-wrap {
+      background: var(--notion-subtle-bg);
+      border: 1px solid var(--notion-border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-family: 'Geist Mono', monospace;
+    }
+
+    .check-item .name {
+      color: var(--notion-text);
+    }
+
+    .check-item .state-pill {
+      font-size: 9.5px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 3px;
+      letter-spacing: 0.02em;
+    }
+
+    .state-pill.detected {
+      background: #E8F5E9;
+      color: #2E7D32;
+    }
+
+    .state-pill.missing {
+      background: #FFEBEE;
+      color: #C62828;
+    }
+
+    /* Clean Footer */
+    .bubble-footer {
+      border-top: 1px solid var(--notion-border);
+      background: #FAFAFA;
+      padding: 8px 16px;
+      display: flex;
+      justify-content: flex-end;
+      font-size: 10px;
+      font-family: 'Geist Mono', monospace;
+      color: var(--notion-secondary);
+    }
+
+    .msg-timestamp {
+      align-self: flex-end;
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.85);
+      margin-right: 4px;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="preview-header">
+    <h1>LINE FLEX MESSAGE (ULTRA MINIMAL)</h1>
+    <p>Pure & Clean Notion Style · No Watermark · No Overlays · No Emoji</p>
+  </div>
+
+  <div class="chat-container">
+    <div class="chat-date-divider">Today, 10:55 AM</div>
+
+    <!-- MESSAGE 1: PASS -->
+    <div class="bot-message-wrapper">
+      <div class="bot-avatar">PPE</div>
+      <div class="bot-content">
+        <span class="bot-name">Safety Sentinel AI</span>
+        
+        <div class="notion-bubble">
+          <!-- Clean Image -->
+          <div class="bubble-image-wrap">
+            <img src="/assets/test_worker_full_ppe.jpg" onerror="this.src='https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=700&q=80'" alt="Detection Capture">
+          </div>
+
+          <!-- Body Section -->
+          <div class="bubble-body">
+            <div class="notion-title">PPE Verification Passed</div>
+
+            <div class="notion-properties">
+              <div class="prop-row">
+                <span class="prop-label">Worker ID</span>
+                <span class="prop-value">EMP-0428</span>
+              </div>
+              <div class="prop-row">
+                <span class="prop-label">Full Name</span>
+                <span class="prop-value">Somchai Jaidee</span>
+              </div>
+              <div class="prop-row">
+                <span class="prop-label">Timestamp</span>
+                <span class="prop-value">2026-11-29 10:55:12</span>
+              </div>
+              <div class="prop-row">
+                <span class="prop-label">Status</span>
+                <span class="prop-value highlight-pass">ACCESS GRANTED</span>
+              </div>
+            </div>
+
+            <!-- Item Checklist -->
+            <div class="checklist-wrap">
+              <div class="check-item">
+                <span class="name">Hardhat (Safety Helmet)</span>
+                <span class="state-pill detected">VERIFIED</span>
+              </div>
+              <div class="check-item">
+                <span class="name">High-Visibility Vest</span>
+                <span class="state-pill detected">VERIFIED</span>
+              </div>
+              <div class="check-item">
+                <span class="name">Face / Dust Mask</span>
+                <span class="state-pill detected">VERIFIED</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Clean Footer -->
+          <div class="bubble-footer">
+            <span>ID #LOG-1082</span>
+          </div>
+        </div>
+
+        <span class="msg-timestamp">10:55</span>
+      </div>
+    </div>
+
+    <!-- MESSAGE 2: FAIL -->
+    <div class="bot-message-wrapper">
+      <div class="bot-avatar">PPE</div>
+      <div class="bot-content">
+        <span class="bot-name">Safety Sentinel AI</span>
+        
+        <div class="notion-bubble">
+          <!-- Clean Image -->
+          <div class="bubble-image-wrap">
+            <img src="https://images.unsplash.com/photo-1541888946425-d0fbb186c5f9?auto=format&fit=crop&w=700&q=80" alt="Violation Capture">
+          </div>
+
+          <!-- Body Section -->
+          <div class="bubble-body">
+            <div class="notion-title">PPE Verification Failed</div>
+
+            <div class="notion-properties">
+              <div class="prop-row">
+                <span class="prop-label">Worker ID</span>
+                <span class="prop-value">UNREGISTERED / UNKNOWN</span>
+              </div>
+              <div class="prop-row">
+                <span class="prop-label">Timestamp</span>
+                <span class="prop-value">2026-11-29 10:56:05</span>
+              </div>
+              <div class="prop-row">
+                <span class="prop-label">Status</span>
+                <span class="prop-value highlight-fail">ACCESS DENIED</span>
+              </div>
+            </div>
+
+            <!-- Item Checklist -->
+            <div class="checklist-wrap">
+              <div class="check-item">
+                <span class="name">Hardhat (Safety Helmet)</span>
+                <span class="state-pill missing">MISSING</span>
+              </div>
+              <div class="check-item">
+                <span class="name">High-Visibility Vest</span>
+                <span class="state-pill detected">VERIFIED</span>
+              </div>
+              <div class="check-item">
+                <span class="name">Face / Dust Mask</span>
+                <span class="state-pill detected">VERIFIED</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Clean Footer -->
+          <div class="bubble-footer">
+            <span>ID #LOG-1083</span>
+          </div>
+        </div>
+
+        <span class="msg-timestamp">10:56</span>
+      </div>
+    </div>
+
+  </div>
+
+</body>
+</html>
