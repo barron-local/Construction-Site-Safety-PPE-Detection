@@ -217,8 +217,9 @@ class LineNotifier:
                 "type": "image",
                 "url": image_url,
                 "size": "full",
-                "aspectRatio": "20:11",
-                "aspectMode": "cover"
+                "aspectRatio": "4:3",
+                "aspectMode": "fit",
+                "backgroundColor": "#1E293B"
             }
 
         return bubble
