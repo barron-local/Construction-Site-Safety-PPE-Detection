@@ -340,7 +340,7 @@ class LineNotifier:
         def _worker():
             try:
                 now_str = time.strftime('%Y-%m-%d %H:%M:%S')
-                title = "ผ่านการตรวจอุปกรณ์ PPE" if is_pass else "ไม่ผ่านการตรวจอุปกรณ์ PPE"
+                title = "PPE Detection System"
                 status_text = "อนุญาตให้เข้าพื้นที่" if is_pass else "ไม่อนุญาตให้เข้าพื้นที่"
 
                 # กำหนด Checklist อุปกรณ์ (แสดงเฉพาะอุปกรณ์ที่ติ๊กเลือกไว้ใน Admin เท่านั้น)
@@ -418,7 +418,7 @@ class LineNotifier:
         test_img = "https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=700&q=80"
 
         bubble = self.build_notion_flex_bubble(
-            title="ผ่านการตรวจอุปกรณ์ PPE",
+            title="PPE Detection System",
             worker_id="EMP-001",
             worker_name="นายสมชาย ใจดี",
             timestamp=now_str,
