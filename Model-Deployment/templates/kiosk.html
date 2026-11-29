@@ -519,10 +519,13 @@
   <section class="camera">
     <img id="feed" alt="ภาพจากกล้อง">
     <div class="camera-msg" id="camMsg" hidden>ไม่ได้รับภาพจากกล้อง ตรวจสอบสิทธิ์กล้องและสายต่อ ระบบกำลังลองเชื่อมต่อใหม่</div>
-    <!-- Virtual Camera Scenario Selector -->
-    <div class="test-scenario-pill" id="scenarioPill" style="display: none;">
+    <!-- Virtual Camera Scenario Selector & Live Log ID Indicator -->
+    <div class="test-scenario-pill" id="scenarioPill" style="display: none; align-items: center; gap: 8px;">
       <span class="test-pill-dot"></span>
       <select id="scenarioSelect" title="เลือกรูปทดสอบจำลอง"></select>
+      <div id="kioskLogIdBadge" style="display: inline-flex; align-items: center; background: rgba(15, 23, 42, 0.75); color: #94a3b8; font-family: monospace; font-size: 0.75rem; padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.12); letter-spacing: 0.03em;">
+        ID <span id="kioskLogIdText" style="color: #f8fafc; font-weight: 700; margin-left: 4px;">#LOG----</span>
+      </div>
     </div>
 
     <!-- Minimal Viewfinder Overlay (Visible only during 'badge' identification step) -->
@@ -981,6 +984,9 @@ async function poll() {
     const pill = $('scenarioPill');
     if (pill) {
       pill.style.display = (s.show_test_scenarios === true) ? 'flex' : 'none';
+      if (s.latest_log && $('kioskLogIdText')) {
+        $('kioskLogIdText').textContent = s.latest_log.tag;
+      }
     }
     const bad = s.stale;
     $('camMsg').hidden = !bad;

@@ -702,6 +702,21 @@ def kiosk_state_api():
         else:
             state['last_pass'] = None
         state['all_passes'] = [state['last_pass']] if state['last_pass'] else []
+
+    # ดึง Log ล่าสุดของระบบ (ทั้ง pass และ fail) เพื่อนำ id ไปแสดงเปรียบเทียบกับ LINE Bot
+    latest_any = checklog._q('SELECT id, result, emp_code, checked_at FROM check_logs ORDER BY id DESC LIMIT 1')
+    if latest_any:
+        aid, ares, acode, atime = latest_any[0]
+        state['latest_log'] = {
+            'id': aid,
+            'tag': f"#LOG-{aid}",
+            'result': ares,
+            'code': acode or '-',
+            'time': atime
+        }
+    else:
+        state['latest_log'] = None
+
     return jsonify(state)
 
 @app.route('/changelog')
