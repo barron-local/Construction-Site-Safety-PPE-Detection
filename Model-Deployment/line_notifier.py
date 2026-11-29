@@ -103,7 +103,7 @@ class LineNotifier:
                 "type": "box",
                 "layout": "horizontal",
                 "contents": [
-                    {"type": "text", "text": "สถานะการเข้า", "size": "xs", "color": "#787774", "flex": 3},
+                    {"type": "text", "text": "สถานะ", "size": "xs", "color": "#787774", "flex": 3},
                     {"type": "text", "text": status_text, "size": "xs", "color": status_color, "weight": "bold", "flex": 5}
                 ]
             }
