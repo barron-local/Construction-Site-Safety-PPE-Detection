@@ -502,11 +502,20 @@
   <div id="pane-line" class="tab-pane">
     <div class="grid-2">
       <section style="background:#ffffff; border:1px solid #e9e9e8; border-radius:12px; padding:1.75rem; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
-        <div style="margin-bottom:1.5rem; border-bottom:1px solid #f0f0ef; padding-bottom:1rem;">
-          <h2 style="font-size:1.25rem; font-weight:600; color:#37352f; margin-bottom:0.35rem; letter-spacing:-0.01em;">การแจ้งเตือน LINE Bot</h2>
-          <p style="font-size:0.875rem; color:#787774; margin:0; line-height:1.5;">
-            เชื่อมต่อ LINE Messaging API ส่งการ์ดรายงานผลตรวจสไตล์ <strong>Minimal Notion</strong> เข้าสมาร์ตโฟนของเจ้าหน้าที่ จป. หรือกลุ่มไลน์ทันที
-          </p>
+        <div style="margin-bottom:1.5rem; border-bottom:1px solid #f0f0ef; padding-bottom:1rem; display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem;">
+          <div>
+            <h2 style="font-size:1.25rem; font-weight:600; color:#37352f; margin-bottom:0.35rem; letter-spacing:-0.01em;">การแจ้งเตือน LINE Bot</h2>
+            <p style="font-size:0.875rem; color:#787774; margin:0; line-height:1.5;">
+              เชื่อมต่อ LINE Messaging API ส่งการ์ดรายงานผลตรวจสไตล์ <strong>Minimal Notion</strong> เข้าสมาร์ตโฟนของเจ้าหน้าที่ จป. หรือกลุ่มไลน์ทันที
+            </p>
+          </div>
+          <div id="quotaCard" style="background:#f7f6f3; border:1px solid #e9e9e8; border-radius:8px; padding:0.5rem 0.85rem; display:flex; align-items:center; gap:0.75rem; font-family:'Geist Mono', monospace; font-size:0.75rem;">
+            <div>
+              <span style="color:#787774;">โควตาเดือนนี้: </span>
+              <strong id="quotaRemaining" style="color:#1e6637;">--</strong> / <span id="quotaTotal">300</span> ข้อความ
+            </div>
+            <button type="button" onclick="refreshQuota()" style="background:none; border:none; color:#1a73e8; cursor:pointer; font-size:0.75rem; text-decoration:underline; padding:0;">รีเฟรช</button>
+          </div>
         </div>
 
         <form id="lineForm" onsubmit="saveLineSettings(event)">
@@ -693,6 +702,9 @@ function switchTab(tabId) {
   // Reload feed preview if camera tab is opened
   if (tabId === 'cam') {
     startPreview();
+  }
+  if (tabId === 'line') {
+    refreshQuota();
   }
 }
 
@@ -1100,6 +1112,7 @@ async function saveLineSettings(e) {
         localStorage.setItem('ppe_admin_settings', JSON.stringify(updated));
       } catch (err) {}
       showToast('บันทึกการตั้งค่า LINE Bot แจ้งเตือนเรียบร้อยแล้ว', true);
+      refreshQuota();
     } else {
       showToast('บันทึกไม่สำเร็จ: ' + (data.message || 'ข้อผิดพลาด'), false);
     }
@@ -1131,6 +1144,7 @@ async function testLineNotification() {
     if (res.ok) {
       alert('ส่งข้อความทดสอบไปยัง LINE สำเร็จแล้ว! ตรวจสอบที่แอป LINE ของคุณได้เลย');
       showToast('ส่งข้อความทดสอบสำเร็จแล้ว (Success)', true);
+      refreshQuota();
     } else {
       alert('ส่งไม่สำเร็จ: ' + (data.message || 'Error'));
       showToast('ส่งไม่สำเร็จ: ' + (data.message || 'Error'), false);
@@ -1138,6 +1152,27 @@ async function testLineNotification() {
   } catch (err) {
     alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์: ' + err);
     showToast('เกิดข้อผิดพลาดในการทดสอบ LINE', false);
+  }
+}
+
+// Fetch and display LINE quota
+async function refreshQuota() {
+  const remEl = $('quotaRemaining');
+  const totEl = $('quotaTotal');
+  if (!remEl) return;
+  remEl.textContent = '...';
+  try {
+    const res = await fetch('/api/line/quota');
+    const data = await res.json();
+    if (res.ok && data.status === 'success') {
+      remEl.textContent = data.remaining;
+      totEl.textContent = data.total;
+      remEl.style.color = (data.remaining > 50) ? '#1e6637' : '#c0392b';
+    } else {
+      remEl.textContent = '-';
+    }
+  } catch (e) {
+    remEl.textContent = '-';
   }
 }
 

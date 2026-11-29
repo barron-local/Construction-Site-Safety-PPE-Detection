@@ -975,6 +975,37 @@ def api_test_line_notify():
     except Exception as e:
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
+@app.route('/api/line/quota', methods=['GET'])
+def api_get_line_quota():
+    """ดึงข้อมูลโควตาข้อความ LINE Messaging API ประจำเดือน"""
+    token = current_settings.get('line_notify', {}).get('channel_token', '').strip()
+    if not token:
+        return jsonify({'status': 'error', 'message': 'Token missing'}), 400
+    try:
+        import urllib.request
+        # 1. Quota limit
+        req1 = urllib.request.Request('https://api.line.me/v2/bot/message/quota', headers={'Authorization': f'Bearer {token}'})
+        with urllib.request.urlopen(req1, timeout=5) as r1:
+            data1 = json.loads(r1.read().decode('utf-8'))
+        
+        # 2. Consumption
+        req2 = urllib.request.Request('https://api.line.me/v2/bot/message/quota/consumption', headers={'Authorization': f'Bearer {token}'})
+        with urllib.request.urlopen(req2, timeout=5) as r2:
+            data2 = json.loads(r2.read().decode('utf-8'))
+        
+        total = data1.get('value', 300)
+        used = data2.get('totalUsage', 0)
+        remaining = max(0, total - used)
+        
+        return jsonify({
+            'status': 'success',
+            'total': total,
+            'used': used,
+            'remaining': remaining
+        })
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
 @app.route('/api/settings/reset', methods=['POST'])
 def reset_settings():
     """Reset settings to defaults"""
