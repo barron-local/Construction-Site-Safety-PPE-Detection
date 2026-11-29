@@ -74,8 +74,8 @@ class LineNotifier:
                 "type": "box",
                 "layout": "horizontal",
                 "contents": [
-                    {"type": "text", "text": "Worker ID", "size": "xs", "color": "#787774", "flex": 3},
-                    {"type": "text", "text": str(worker_id or "UNREGISTERED"), "size": "xs", "color": "#37352F", "weight": "bold", "flex": 5}
+                    {"type": "text", "text": "รหัสพนักงาน", "size": "xs", "color": "#787774", "flex": 3},
+                    {"type": "text", "text": str(worker_id or "ไม่ระบุรหัส"), "size": "xs", "color": "#37352F", "weight": "bold", "flex": 5}
                 ]
             }
         ]
@@ -85,7 +85,7 @@ class LineNotifier:
                 "type": "box",
                 "layout": "horizontal",
                 "contents": [
-                    {"type": "text", "text": "Full Name", "size": "xs", "color": "#787774", "flex": 3},
+                    {"type": "text", "text": "ชื่อ-นามสกุล", "size": "xs", "color": "#787774", "flex": 3},
                     {"type": "text", "text": str(worker_name), "size": "xs", "color": "#37352F", "flex": 5}
                 ]
             })
@@ -95,7 +95,7 @@ class LineNotifier:
                 "type": "box",
                 "layout": "horizontal",
                 "contents": [
-                    {"type": "text", "text": "Timestamp", "size": "xs", "color": "#787774", "flex": 3},
+                    {"type": "text", "text": "วัน-เวลา", "size": "xs", "color": "#787774", "flex": 3},
                     {"type": "text", "text": str(timestamp), "size": "xs", "color": "#37352F", "flex": 5}
                 ]
             },
@@ -103,7 +103,7 @@ class LineNotifier:
                 "type": "box",
                 "layout": "horizontal",
                 "contents": [
-                    {"type": "text", "text": "Status", "size": "xs", "color": "#787774", "flex": 3},
+                    {"type": "text", "text": "สถานะการเข้า", "size": "xs", "color": "#787774", "flex": 3},
                     {"type": "text", "text": status_text, "size": "xs", "color": status_color, "weight": "bold", "flex": 5}
                 ]
             }
@@ -112,7 +112,7 @@ class LineNotifier:
         # กล่อง Checklist อุปกรณ์
         checklist_items = []
         for item_name, state in items:
-            is_verified = (state.upper() == "VERIFIED")
+            is_verified = (state == "สวมใส่เรียบร้อย" or state.upper() == "VERIFIED")
             pill_bg = "#E8F5E9" if is_verified else "#FFEBEE"
             pill_color = "#2E7D32" if is_verified else "#C62828"
             
@@ -272,8 +272,8 @@ class LineNotifier:
         def _worker():
             try:
                 now_str = time.strftime('%Y-%m-%d %H:%M:%S')
-                title = "PPE Verification Passed" if is_pass else "PPE Verification Failed"
-                status_text = "ACCESS GRANTED" if is_pass else "ACCESS DENIED"
+                title = "ผ่านการตรวจอุปกรณ์ PPE" if is_pass else "ไม่ผ่านการตรวจอุปกรณ์ PPE"
+                status_text = "อนุญาตให้เข้าพื้นที่" if is_pass else "ไม่อนุญาตให้เข้าพื้นที่"
 
                 # กำหนด Checklist อุปกรณ์ (แสดงเฉพาะอุปกรณ์ที่ติ๊กเลือกไว้ใน Admin เท่านั้น)
                 items = []
@@ -282,16 +282,16 @@ class LineNotifier:
                 
                 # ตรวจว่าอุปกรณ์ตัวไหนถูกบังคับตรวจ (ถ้าไม่ติ๊กเลือก จะไม่แสดงใน Checklist)
                 if req.get('helmet', True):
-                    helmet_state = "MISSING" if any('helmet' in m or 'hardhat' in m for m in missing_set) else "VERIFIED"
-                    items.append(("Hardhat (Safety Helmet)", helmet_state))
+                    helmet_state = "ไม่พบอุปกรณ์" if any('helmet' in m or 'hardhat' in m for m in missing_set) else "สวมใส่เรียบร้อย"
+                    items.append(("หมวกนิรภัย (Hardhat)", helmet_state))
 
                 if req.get('vest', True):
-                    vest_state = "MISSING" if any('vest' in m for m in missing_set) else "VERIFIED"
-                    items.append(("High-Visibility Vest", vest_state))
+                    vest_state = "ไม่พบอุปกรณ์" if any('vest' in m for m in missing_set) else "สวมใส่เรียบร้อย"
+                    items.append(("เสื้อสะท้อนแสง (Safety Vest)", vest_state))
 
                 if req.get('mask', False):
-                    mask_state = "MISSING" if any('mask' in m for m in missing_set) else "VERIFIED"
-                    items.append(("Face / Dust Mask", mask_state))
+                    mask_state = "ไม่พบอุปกรณ์" if any('mask' in m for m in missing_set) else "สวมใส่เรียบร้อย"
+                    items.append(("หน้ากากอนามัย (Mask)", mask_state))
 
                 # จัดการ URL รูปภาพ
                 image_url = None
@@ -341,20 +341,20 @@ class LineNotifier:
         items = []
         req = cfg.get('required_ppe', {})
         if req.get('helmet', True):
-            items.append(("Hardhat (Safety Helmet)", "VERIFIED"))
+            items.append(("หมวกนิรภัย (Hardhat)", "สวมใส่เรียบร้อย"))
         if req.get('vest', True):
-            items.append(("High-Visibility Vest", "VERIFIED"))
+            items.append(("เสื้อสะท้อนแสง (Safety Vest)", "สวมใส่เรียบร้อย"))
         if req.get('mask', False):
-            items.append(("Face / Dust Mask", "VERIFIED"))
+            items.append(("หน้ากากอนามัย (Mask)", "สวมใส่เรียบร้อย"))
         
         test_img = "https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=700&q=80"
 
         bubble = self.build_notion_flex_bubble(
-            title="PPE Verification Passed (Test)",
-            worker_id="TEST-001",
-            worker_name="Test Personnel",
+            title="ผ่านการตรวจอุปกรณ์ PPE (ทดสอบ)",
+            worker_id="EMP-001",
+            worker_name="นายสมชาย ใจดี",
             timestamp=now_str,
-            status_text="ACCESS GRANTED",
+            status_text="อนุญาตให้เข้าพื้นที่",
             is_pass=True,
             items=items,
             image_url=test_img,
@@ -363,7 +363,7 @@ class LineNotifier:
 
         flex_msg = {
             "type": "flex",
-            "altText": "LINE Notifier Test Message - PPE System",
+            "altText": "แจ้งเตือนผลการตรวจ PPE (ทดสอบระบบ)",
             "contents": bubble
         }
 
