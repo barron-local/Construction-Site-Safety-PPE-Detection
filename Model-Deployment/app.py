@@ -787,6 +787,11 @@ def api_camera_devices():
 def api_logs():
     if request.method == 'DELETE':
         req_json = request.get_json(silent=True) or {}
+        filter_result = req_json.get('result')
+        if filter_result in ('fail', 'pass'):
+            deleted = checklog.delete_logs_by_result(filter_result)
+            return jsonify({'status': 'success', 'message': f'ลบรายการที่{ "ไม่ผ่าน" if filter_result=="fail" else "ผ่าน" }แล้ว {deleted} รายการ', 'deleted': deleted})
+
         ids = req_json.get('ids')
         if ids and isinstance(ids, list):
             deleted = checklog.delete_logs_by_ids(ids)

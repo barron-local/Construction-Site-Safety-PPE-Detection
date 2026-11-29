@@ -125,6 +125,17 @@ def delete_logs_by_ids(log_ids):
     return len(clean_ids)
 
 
+def delete_logs_by_result(result_status):
+    """ลบประวัติการตรวจและรูปภาพตามผลตรวจ เช่น 'fail' หรือ 'pass'"""
+    if result_status not in ('fail', 'pass'):
+        return 0
+    rows = _q('SELECT id FROM check_logs WHERE result = ?', (result_status,))
+    ids = [r[0] for r in rows]
+    if not ids:
+        return 0
+    return delete_logs_by_ids(ids)
+
+
 def clear_logs():
     """ล้างประวัติการตรวจ (check_logs) และรูปภาพบันทึก (check_images) ทั้งหมดออกจากฐานข้อมูล"""
     _q('DELETE FROM check_images')

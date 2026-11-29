@@ -528,15 +528,20 @@
     <section>
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:10px;">
         <h2 style="margin:0;">ประวัติการตรวจล่าสุด (Recent Check Logs)</h2>
-        <div style="display:flex; gap:8px; align-items:center;">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <button id="btnDeleteSelectedLogs" style="background:#fff; border:1px solid #f97316; color:#f97316; padding:6px 14px; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer; display:none; align-items:center; gap:6px; transition:all 0.15s ease;"
                   onmouseover="this.style.background='#f97316'; this.style.color='#fff';"
                   onmouseout="this.style.background='#fff'; this.style.color='#f97316';">
             ลบรายการที่เลือก (<span id="selectedCount">0</span>)
           </button>
-          <button id="btnClearLogs" style="background:#fff; border:1px solid #ef4444; color:#ef4444; padding:6px 14px; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.15s ease;"
-                  onmouseover="this.style.background='#ef4444'; this.style.color='#fff';"
-                  onmouseout="this.style.background='#fff'; this.style.color='#ef4444';">
+          <button id="btnDeleteFailedLogs" style="background:#fff; border:1px solid #dc2626; color:#dc2626; padding:6px 14px; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.15s ease;"
+                  onmouseover="this.style.background='#dc2626'; this.style.color='#fff';"
+                  onmouseout="this.style.background='#fff'; this.style.color='#dc2626';">
+            ลบเฉพาะที่ไม่ผ่าน
+          </button>
+          <button id="btnClearLogs" style="background:#fff; border:1px solid #64748b; color:#64748b; padding:6px 14px; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.15s ease;"
+                  onmouseover="this.style.background='#64748b'; this.style.color='#fff';"
+                  onmouseout="this.style.background='#fff'; this.style.color='#64748b';">
             ล้างทั้งหมด
           </button>
         </div>
@@ -1647,6 +1652,32 @@ $('btnDeleteSelectedLogs').addEventListener('click', async () => {
     if (data.status === 'success') {
       await loadLogsAndData();
       showToast(`ลบประวัติที่เลือก ${checked.length} รายการเรียบร้อยแล้ว`, true);
+    } else {
+      showNotionAlert('ไม่สามารถลบได้', data.message || 'เกิดข้อผิดพลาดในการลบข้อมูล', 'danger');
+    }
+  } catch (err) {
+    showNotionAlert('เกิดข้อผิดพลาด', 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้: ' + err, 'danger');
+  }
+});
+
+// Delete Failed Logs Only
+$('btnDeleteFailedLogs').addEventListener('click', async () => {
+  const ok = await showNotionConfirm(
+    'ลบรายการที่ไม่ผ่าน',
+    'คุณต้องการลบประวัติการตรวจเฉพาะรายการที่ "ไม่ผ่าน" (FAIL) ทั้งหมดออกจากฐานข้อมูลหรือไม่?',
+    { confirmText: 'ลบรายการที่ไม่ผ่าน', danger: true }
+  );
+  if (!ok) return;
+  try {
+    const res = await fetch('/api/logs', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ result: 'fail' })
+    });
+    const data = await res.json();
+    if (data.status === 'success') {
+      await loadLogsAndData();
+      showToast(data.message || 'ลบรายการที่ไม่ผ่านเรียบร้อยแล้ว', true);
     } else {
       showNotionAlert('ไม่สามารถลบได้', data.message || 'เกิดข้อผิดพลาดในการลบข้อมูล', 'danger');
     }
