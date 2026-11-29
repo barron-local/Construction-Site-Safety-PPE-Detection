@@ -132,21 +132,25 @@ class DiscordNotifier:
             "**รายการตรวจสอบอุปกรณ์ PPE**"
         ]
 
-        # รายการอุปกรณ์ PPE (เรียบหรู ชัดเจน ไม่มีอีโมจิ)
+        # รายการอุปกรณ์ PPE ในกล่องกรอบ Code Block (```) ให้แยกเป็นสัดส่วนชัดเจน
+        chk_items = []
         if req.get('helmet', True):
             has_helmet = not any('helmet' in m or 'hardhat' in m for m in missing_set)
             res_str = "สวมใส่เรียบร้อย" if has_helmet else "ไม่พบอุปกรณ์"
-            desc_lines.append(f"หมวกนิรภัย (Hardhat) ─ {res_str}")
+            chk_items.append(f"หมวกนิรภัย (Hardhat)     : {res_str}")
 
         if req.get('vest', True):
             has_vest = not any('vest' in m for m in missing_set)
             res_str = "สวมใส่เรียบร้อย" if has_vest else "ไม่พบอุปกรณ์"
-            desc_lines.append(f"เสื้อสะท้อนแสง (Safety Vest) ─ {res_str}")
+            chk_items.append(f"เสื้อสะท้อนแสง (Safety Vest) : {res_str}")
 
         if req.get('mask', False):
             has_mask = not any('mask' in m for m in missing_set)
             res_str = "สวมใส่เรียบร้อย" if has_mask else "ไม่พบอุปกรณ์"
-            desc_lines.append(f"หน้ากากอนามัย (Mask) ─ {res_str}")
+            chk_items.append(f"หน้ากากอนามัย (Mask)        : {res_str}")
+
+        if chk_items:
+            desc_lines.append("```\n" + "\n".join(chk_items) + "\n```")
 
         embed = {
             "title": "PPE Detection System",
