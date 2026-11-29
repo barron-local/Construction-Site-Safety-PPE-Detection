@@ -402,6 +402,7 @@
     <button class="tab-btn" onclick="switchTab('logs')">บันทึกผลตรวจ (Logs)</button>
     <button class="tab-btn" onclick="switchTab('emp')">จัดการพนักงาน (Employees)</button>
     <button class="tab-btn" onclick="switchTab('line')">แจ้งเตือน LINE Bot</button>
+    <button class="tab-btn" onclick="switchTab('discord')">แจ้งเตือน Discord</button>
   </div>
 </div>
 
@@ -730,6 +731,125 @@
 
           <div style="background:#fafafa; border-top:1px solid #e9e9e8; padding:6px 16px; font-size:0.68rem; color:#9b9a97; text-align:right; font-family:'Geist Mono', monospace;">
             ID #LOG-1082
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- TAB 5: Discord Webhook Integration -->
+  <div id="pane-discord" class="tab-pane">
+    <div class="grid-2">
+      <!-- Config Form -->
+      <section style="background:#ffffff; border:1px solid #e9e9e8; border-radius:12px; padding:1.75rem;">
+        <div style="margin-bottom:1.5rem;">
+          <h2 style="font-size:1.25rem; font-weight:700; color:#37352f; margin:0 0 0.5rem;">การแจ้งเตือน Discord Webhook</h2>
+          <div style="font-size:0.85rem; color:#787774; line-height:1.5;">
+            ส่งผลการตรวจจับพร้อมภาพ Bounding Box เข้าห้อง Discord อัตโนมัติด้วย Rich Embed สไตล์ Minimal Notion โดยรูปภาพจะถูกส่งตรงเข้าเซิร์ฟเวอร์ Discord ทันที (Direct Attachment)
+          </div>
+        </div>
+
+        <form id="discordForm" onsubmit="saveDiscordSettings(event)">
+          <!-- Enable Toggle -->
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:0.9rem 1.15rem; background:#f7f6f3; border:1px solid #e9e9e8; border-radius:8px; margin-bottom:1.25rem;">
+            <div>
+              <div style="font-size:0.9rem; font-weight:600; color:#37352f;">เปิดใช้งานการแจ้งเตือน Discord</div>
+              <div style="font-size:0.75rem; color:#787774;">ส่ง Embed แจ้งเตือนเข้าแชนแนล Discord เมื่อมีผลตรวจ</div>
+            </div>
+            <label class="notion-switch">
+              <input type="checkbox" id="discordEnabled">
+              <span class="notion-slider"></span>
+            </label>
+          </div>
+
+          <!-- Webhook URL Input -->
+          <div class="form-group" style="margin-bottom:1.25rem;">
+            <label for="discordWebhookUrl" style="font-size:0.85rem; font-weight:600; color:#37352f; margin-bottom:0.4rem; display:block;">
+              Discord Webhook URL
+            </label>
+            <input type="url" id="discordWebhookUrl" placeholder="https://discord.com/api/webhooks/..." 
+                   style="width:100%; padding:0.6rem 0.85rem; border:1px solid #e2e8f0; border-radius:6px; font-family:'Geist Mono', monospace; font-size:0.82rem; background:#fafafa; color:#334155;">
+            <div style="font-size:0.75rem; color:#9b9a97; margin-top:0.35rem;">
+              สร้างได้จาก <code>ห้องแชทใน Discord &gt; แก้ไขช่อง (Edit Channel) &gt; รวมระบบ (Integrations) &gt; สร้างเว็บฮุก (Webhooks)</code>
+            </div>
+          </div>
+
+          <!-- Triggers Selection -->
+          <div style="margin-bottom:1.25rem; background:#ffffff; border:1px solid #e9e9e8; border-radius:8px; padding:1rem 1.15rem;">
+            <div style="font-size:0.85rem; font-weight:600; color:#37352f; margin-bottom:0.6rem;">เงื่อนไขการส่งแจ้งเตือน (Event Triggers)</div>
+            <div style="display:flex; flex-direction:column; gap:0.6rem;">
+              <label style="display:flex; align-items:center; gap:0.6rem; font-size:0.85rem; color:#37352f; cursor:pointer;">
+                <input type="checkbox" id="discordNotifyPass" checked style="accent-color:#1e6637; width:16px; height:16px;">
+                แจ้งเตือนเมื่อตรวจผ่าน (PASS — สวมอุปกรณ์ครบถ้วน)
+              </label>
+              <label style="display:flex; align-items:center; gap:0.6rem; font-size:0.85rem; color:#37352f; cursor:pointer;">
+                <input type="checkbox" id="discordNotifyFail" checked style="accent-color:#d44c47; width:16px; height:16px;">
+                แจ้งเตือนเมื่อตรวจไม่ผ่าน (FAIL — ขาดอุปกรณ์ความปลอดภัย)
+              </label>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div style="display:flex; gap:0.75rem; align-items:center; margin-top:1.5rem;">
+            <button type="submit" style="background:#2b593f; color:#ffffff; border:none; padding:0.55rem 1.15rem; border-radius:6px; font-size:0.875rem; font-weight:500; cursor:pointer; transition:opacity .15s;">
+              บันทึกการตั้งค่า
+            </button>
+            <button type="button" onclick="testDiscordNotification()" style="background:#ffffff; color:#37352f; border:1px solid #d4d4d2; padding:0.55rem 1.15rem; border-radius:6px; font-size:0.875rem; font-weight:500; cursor:pointer; transition:background .15s;">
+              ส่งข้อความทดสอบ (Test Webhook)
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Live Preview Embed -->
+      <section style="background:#fafafa; border:1px solid #e9e9e8; border-radius:12px; padding:1.75rem;">
+        <div style="font-size:0.875rem; font-weight:600; color:#787774; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:1rem; text-align:center;">
+          ตัวอย่างการแสดงผลบน Discord Embed
+        </div>
+
+        <!-- Discord Message Container -->
+        <div style="background:#313338; border-radius:8px; padding:16px; max-width:380px; margin:0 auto; box-shadow:0 4px 14px rgba(0,0,0,0.15); font-family:'gg sans', 'Noto Sans', sans-serif;">
+          <!-- Bot Header -->
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+            <img src="https://img.icons8.com/fluency/96/safety-hat.png" style="width:36px; height:36px; border-radius:50%;">
+            <div>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-size:0.95rem; font-weight:600; color:#f2f3f5;">PPE Detection System</span>
+                <span style="background:#5865f2; color:#ffffff; font-size:0.6rem; font-weight:700; padding:1px 4px; border-radius:3px;">BOT</span>
+              </div>
+              <span style="font-size:0.7rem; color:#949ba4;">วันนี้ เวลา 11:25 น.</span>
+            </div>
+          </div>
+
+          <!-- Rich Embed Box -->
+          <div style="background:#2b2d31; border-left:4px solid #22c55e; border-radius:4px; padding:12px 14px; margin-left:46px;">
+            <div style="font-size:0.95rem; font-weight:700; color:#ffffff; margin-bottom:4px;">PPE Detection System</div>
+            <div style="font-size:0.78rem; color:#dbdee1; margin-bottom:10px;">บันทึกผลการตรวจสอบความปลอดภัยของพนักงาน ณ จุดตรวจ</div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.75rem; margin-bottom:10px;">
+              <div>
+                <div style="color:#949ba4; font-size:0.7rem;">รหัสพนักงาน</div>
+                <div style="color:#f2f3f5; font-family:'Geist Mono', monospace; font-weight:600;">EMP-001</div>
+              </div>
+              <div>
+                <div style="color:#949ba4; font-size:0.7rem;">ชื่อ-นามสกุล</div>
+                <div style="color:#f2f3f5;">นายสมชาย ใจดี</div>
+              </div>
+              <div style="grid-column: span 2;">
+                <div style="color:#949ba4; font-size:0.7rem;">สถานะการเข้าพื้นที่</div>
+                <div style="color:#22c55e; font-weight:700;">อนุญาตให้เข้าพื้นที่</div>
+              </div>
+            </div>
+
+            <!-- Preview Image in Embed -->
+            <div style="background:#1e293b; aspect-ratio:4/3; width:100%; border-radius:4px; overflow:hidden; margin-bottom:10px; display:flex; align-items:center; justify-content:center;">
+              <img src="/assets/test_worker_full_ppe.jpg" onerror="this.src='https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=600&q=80'" style="width:100%; height:100%; object-fit:contain; display:block;">
+            </div>
+
+            <!-- Embed Footer -->
+            <div style="font-size:0.68rem; color:#949ba4; font-family:'Geist Mono', monospace;">
+              ID #LOG-1082 • เวลา: 2026-11-29 11:25:10
+            </div>
           </div>
         </div>
       </section>
@@ -1204,6 +1324,13 @@ async function loadSettings() {
     if ($('lineNotifyFail')) $('lineNotifyFail').checked = lineCfg.notify_on_fail !== false;
     if ($('linePublicUrl')) $('linePublicUrl').value = lineCfg.public_base_url || '';
 
+    // Discord Webhook settings
+    const dcCfg = currentConfig.discord_notify || {};
+    if ($('discordEnabled')) $('discordEnabled').checked = !!dcCfg.enabled;
+    if ($('discordWebhookUrl')) $('discordWebhookUrl').value = dcCfg.webhook_url || '';
+    if ($('discordNotifyPass')) $('discordNotifyPass').checked = dcCfg.notify_on_pass !== false;
+    if ($('discordNotifyFail')) $('discordNotifyFail').checked = dcCfg.notify_on_fail !== false;
+
     await refreshDevices();
   } catch (e) {
     console.error('Failed to load settings:', e);
@@ -1325,6 +1452,74 @@ async function testLineNotification() {
   } catch (err) {
     showNotionAlert('เกิดข้อผิดพลาด', 'เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์: ' + err, 'danger');
     showToast('เกิดข้อผิดพลาดในการทดสอบ LINE', false);
+  }
+}
+
+// Save Discord notification settings
+async function saveDiscordSettings(e) {
+  e.preventDefault();
+  const dcCfg = {
+    enabled: $('discordEnabled').checked,
+    webhook_url: ($('discordWebhookUrl').value || '').trim(),
+    notify_on_pass: $('discordNotifyPass').checked,
+    notify_on_fail: $('discordNotifyFail').checked
+  };
+
+  const updated = {
+    ...currentConfig,
+    discord_notify: dcCfg
+  };
+
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updated)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      currentConfig = updated;
+      try {
+        localStorage.setItem('ppe_admin_settings', JSON.stringify(updated));
+      } catch (err) {}
+      showToast('บันทึกการตั้งค่า Discord Webhook เรียบร้อยแล้ว', true);
+    } else {
+      showToast('บันทึกไม่สำเร็จ: ' + (data.message || 'ข้อผิดพลาด'), false);
+    }
+  } catch (err) {
+    showToast('เกิดข้อผิดพลาดในการบันทึกการตั้งค่า Discord', false);
+  }
+}
+
+// Test Discord Webhook notification push
+async function testDiscordNotification() {
+  const url = ($('discordWebhookUrl').value || '').trim();
+
+  if (!url) {
+    showNotionAlert('ข้อมูลไม่ครบถ้วน', 'กรุณากรอก Discord Webhook URL ให้ครบถ้วนก่อนทดสอบ');
+    return;
+  }
+
+  // บันทึกการตั้งค่าปัจจุบันก่อนยิงทดสอบ
+  await saveDiscordSettings({ preventDefault: () => {} });
+
+  showToast('กำลังส่งข้อความทดสอบไปยัง Discord Webhook...', true);
+  try {
+    const res = await fetch('/api/discord/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showNotionAlert('ส่งสำเร็จ', 'ส่งข้อความทดสอบไปยัง Discord Webhook สำเร็จแล้ว! ตรวจสอบที่ห้องแชท Discord ของคุณได้เลย', 'success');
+      showToast('ส่งข้อความทดสอบไปยัง Discord สำเร็จ (Success)', true);
+    } else {
+      showNotionAlert('ส่งไม่สำเร็จ', 'ไม่สามารถส่งข้อความได้: ' + (data.message || 'Error'), 'danger');
+      showToast('ส่งไม่สำเร็จ: ' + (data.message || 'Error'), false);
+    }
+  } catch (err) {
+    showNotionAlert('เกิดข้อผิดพลาด', 'เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์: ' + err, 'danger');
+    showToast('เกิดข้อผิดพลาดในการทดสอบ Discord', false);
   }
 }
 

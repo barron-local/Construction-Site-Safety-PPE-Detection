@@ -18,6 +18,7 @@ import checklog
 import json
 import subprocess
 from line_notifier import LineNotifier
+from discord_notifier import DiscordNotifier
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'N/A'
@@ -37,6 +38,7 @@ hardware = HardwareLink()
 checklog.init()
 recorder = checklog.CheckRecorder()
 line_notifier = LineNotifier(settings_provider=lambda: current_settings)
+discord_notifier = DiscordNotifier(settings_provider=lambda: current_settings)
 ppe_stabilizer = PPETemporalStabilizer(iou_match_thresh=0.35, max_grace_frames=5, alpha=0.72)
 
 SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'settings.json')
@@ -575,6 +577,16 @@ def generate_frames(clean=False):
                     missing_list=logged.get('missing', []),
                     jpg_bytes=jpg_bytes
                 )
+                
+                # ส่งแจ้งเตือน Discord Webhook (Rich Embed Minimal Notion Style พร้อมภาพแนบตรง)
+                discord_notifier.notify_check_result(
+                    log_id=logged['id'],
+                    worker_id=logged.get('code'),
+                    worker_name=logged.get('name'),
+                    is_pass=is_pass,
+                    missing_list=logged.get('missing', []),
+                    jpg_bytes=jpg_bytes
+                )
             
             current_time = time.time()
             
@@ -1001,6 +1013,18 @@ def api_test_line_notify():
         ok, msg = line_notifier.send_test_message()
         if ok:
             return jsonify({'status': 'success', 'message': 'ส่งข้อความทดสอบไปยัง LINE สำเร็จ'})
+        else:
+            return jsonify({'status': 'error', 'message': f'ส่งไม่สำเร็จ: {msg}'}), 400
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+@app.route('/api/discord/test', methods=['POST'])
+def api_test_discord_notify():
+    """ส่งข้อความทดสอบเข้า Discord Webhook"""
+    try:
+        ok, msg = discord_notifier.send_test_message()
+        if ok:
+            return jsonify({'status': 'success', 'message': 'ส่งข้อความทดสอบไปยัง Discord สำเร็จ'})
         else:
             return jsonify({'status': 'error', 'message': f'ส่งไม่สำเร็จ: {msg}'}), 400
     except Exception as e:
