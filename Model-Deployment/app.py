@@ -578,19 +578,19 @@ def generate_frames(clean=False):
             
             current_time = time.time()
             
-            if instance_result['should_capture'] and (current_time - last_snapshot_time) >= SNAPSHOT_INTERVAL:
-                snapshot_filename = instance_detector.get_next_snapshot_filename()
-                if snapshot_filename:
-                    snapshot_path = snapshot_manager.save_snapshot(frame, snapshot_filename)
-                    
-                    if snapshot_path:
-                        db.log_instance_snapshot(
-                            instance_id=instance_result['instance_id'],
-                            missing_ppe=instance_result['missing_ppe'],
-                            detected_ppe=instance_result['detected_ppe'],
-                            snapshot_path=snapshot_path
-                        )
-                        last_snapshot_time = current_time
+            # ปิดการเซฟ snapshot รัวๆ ทุก 5 วิ แบบ CCTV (ระบบใช้การบันทึกภาพต่อรอบการตรวจของ Kiosk แทน)
+            # if instance_result['should_capture'] and (current_time - last_snapshot_time) >= SNAPSHOT_INTERVAL:
+            #     snapshot_filename = instance_detector.get_next_snapshot_filename()
+            #     if snapshot_filename:
+            #         snapshot_path = snapshot_manager.save_snapshot(frame, snapshot_filename)
+            #         if snapshot_path:
+            #             db.log_instance_snapshot(
+            #                 instance_id=instance_result['instance_id'],
+            #                 missing_ppe=instance_result['missing_ppe'],
+            #                 detected_ppe=instance_result['detected_ppe'],
+            #                 snapshot_path=snapshot_path
+            #             )
+            #             last_snapshot_time = current_time
             
             if not is_compliant and instance_result['has_person'] and not clean:
                 overlay = annotated_frame.copy()
