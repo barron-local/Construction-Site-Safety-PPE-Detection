@@ -121,18 +121,19 @@ class LineNotifier:
                 "layout": "horizontal",
                 "alignItems": "center",
                 "contents": [
-                    {"type": "text", "text": item_name, "size": "xxs", "color": "#37352F", "flex": 7},
+                    {"type": "text", "text": item_name, "size": "xxs", "color": "#37352F", "flex": 5, "gravity": "center"},
                     {
                         "type": "box",
                         "layout": "vertical",
                         "backgroundColor": pill_bg,
                         "cornerRadius": "3px",
-                        "paddingStart": "6px",
-                        "paddingEnd": "6px",
+                        "paddingStart": "8px",
+                        "paddingEnd": "8px",
                         "paddingTop": "2px",
                         "paddingBottom": "2px",
+                        "flex": 0,
                         "contents": [
-                            {"type": "text", "text": state, "size": "xxs", "color": pill_color, "weight": "bold", "align": "center"}
+                            {"type": "text", "text": state, "size": "xxs", "color": pill_color, "weight": "bold", "align": "center", "wrap": False}
                         ]
                     }
                 ]
