@@ -867,21 +867,38 @@
     </div>
 
     <!-- Stats Bar: Dedicated Row (No collision with close button) -->
-    <div id="empHistoryStats" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-bottom:1.15rem; padding-bottom:1.15rem; border-bottom:1px solid #e2e8f0;"></div>
+    <div id="empHistoryStats" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-bottom:1rem; padding-bottom:1rem; border-bottom:1px solid #e2e8f0;"></div>
     
-    <div style="max-height: 420px; overflow-y: auto; margin-bottom: 1.25rem;">
-      <table style="margin:0;">
-        <thead>
+    <!-- Filter and Search Toolbar -->
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-wrap:wrap; gap:8px;">
+      <div style="display:flex; gap:6px; align-items:center;">
+        <span style="font-size:0.8rem; color:#64748b; font-weight:600; margin-right:4px;">ตัวกรอง:</span>
+        <button type="button" class="emp-hist-filter active" onclick="filterEmpHistory('all')" id="btnEmpHistAll"
+                style="padding:3px 10px; font-size:0.78rem; border-radius:6px; background:#1e293b; color:#fff; border:1px solid #1e293b; cursor:pointer;">ทั้งหมด</button>
+        <button type="button" class="emp-hist-filter" onclick="filterEmpHistory('pass')" id="btnEmpHistPass"
+                style="padding:3px 10px; font-size:0.78rem; border-radius:6px; background:#fff; color:#16a34a; border:1px solid #bbf7d0; cursor:pointer;">เฉพาะผ่าน</button>
+        <button type="button" class="emp-hist-filter" onclick="filterEmpHistory('fail')" id="btnEmpHistFail"
+                style="padding:3px 10px; font-size:0.78rem; border-radius:6px; background:#fff; color:#dc2626; border:1px solid #fecaca; cursor:pointer;">เฉพาะไม่ผ่าน</button>
+      </div>
+      <div style="font-size:0.8rem; color:#64748b;">
+        แสดง <b id="empHistVisibleCount" style="color:#1e293b;">0</b> รายการ
+      </div>
+    </div>
+
+    <!-- Scrollable Table with Sticky Header -->
+    <div style="max-height: 380px; overflow-y: auto; margin-bottom: 1.25rem; border: 1px solid #e2e8f0; border-radius: 8px;">
+      <table style="margin:0; width:100%; border-collapse:collapse;">
+        <thead style="position: sticky; top: 0; z-index: 2; background: #f8fafc; box-shadow: 0 1px 2px rgba(0,0,0,0.06);">
           <tr>
-            <th>ID Log</th>
-            <th>วัน-เวลา</th>
-            <th>ผลตรวจ</th>
-            <th>อุปกรณ์ที่ขาด</th>
-            <th>ภาพบันทึก</th>
+            <th style="padding:10px 12px; background:#f8fafc;">ID Log</th>
+            <th style="padding:10px 12px; background:#f8fafc;">วัน-เวลา</th>
+            <th style="padding:10px 12px; background:#f8fafc;">ผลตรวจ</th>
+            <th style="padding:10px 12px; background:#f8fafc;">อุปกรณ์ที่ขาด</th>
+            <th style="padding:10px 12px; background:#f8fafc; text-align:center;">ภาพบันทึก</th>
           </tr>
         </thead>
         <tbody id="empHistoryTableBody">
-          <tr><td colspan="5" style="text-align:center; color:var(--muted);">กำลังโหลดข้อมูล...</td></tr>
+          <tr><td colspan="5" style="text-align:center; color:var(--muted); padding:1.5rem;">กำลังโหลดข้อมูล...</td></tr>
         </tbody>
       </table>
     </div>
@@ -1770,32 +1787,81 @@ async function openEmployeeHistoryModal(code, empName = '') {
       </div>
     `;
 
-    const history = data.history || [];
-    if (!history.length) {
-      $('empHistoryTableBody').innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:1.5rem;">ยังไม่มีประวัติการตรวจย้อนหลังของพนักงานคนนี้</td></tr>`;
-      return;
-    }
-
-    $('empHistoryTableBody').innerHTML = history.map(h => {
-      const imgCell = h.has_image
-        ? `<img class="log-thumb" src="/api/check_image/${encodeURIComponent(h.id)}.jpg"
-               data-id="${esc(h.id)}" data-code="${esc(h.code || code)}" data-name="${esc(h.name || data.name || '-')}"
-               data-time="${esc(h.time || '-')}" data-res="${esc(h.result)}" title="คลิกเพื่อดูภาพขยาย">`
-        : '-';
-      return `
-        <tr>
-          <td><code style="font-weight:700; color:var(--text); background:rgba(0,0,0,0.05); padding:2px 6px; border-radius:4px;">#LOG-${esc(h.id)}</code></td>
-          <td>${esc(h.time || '-')}</td>
-          <td>${badge(h.result)}</td>
-          <td>${esc(miss(h.missing))}</td>
-          <td>${imgCell}</td>
-        </tr>
-      `;
-    }).join('');
+    currentEmpHistoryData = data.history || [];
+    currentEmpHistoryFilter = 'all';
+    filterEmpHistory('all');
 
   } catch (err) {
     $('empHistoryTableBody').innerHTML = `<tr><td colspan="5" style="text-align:center; color:#ef4444; padding:1.5rem;">เกิดข้อผิดพลาดในการโหลดข้อมูล: ${err}</td></tr>`;
   }
+}
+
+let currentEmpHistoryData = [];
+let currentEmpHistoryFilter = 'all';
+
+function renderEmpHistoryTable() {
+  const tbody = $('empHistoryTableBody');
+  const countSpan = $('empHistVisibleCount');
+  if (!currentEmpHistoryData || !currentEmpHistoryData.length) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:2rem;">ยังไม่มีประวัติการตรวจย้อนหลังของพนักงานคนนี้</td></tr>`;
+    if (countSpan) countSpan.textContent = '0';
+    return;
+  }
+
+  const filtered = currentEmpHistoryData.filter(h => {
+    if (currentEmpHistoryFilter === 'all') return true;
+    return h.result === currentEmpHistoryFilter;
+  });
+
+  if (countSpan) countSpan.textContent = filtered.length;
+
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:2rem;">ไม่พบรายการที่ตรงกับตัวกรอง (${currentEmpHistoryFilter === 'pass' ? 'เฉพาะผ่าน' : 'เฉพาะไม่ผ่าน'})</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(h => {
+    const imgCell = h.has_image
+      ? `<img class="log-thumb" src="/api/check_image/${encodeURIComponent(h.id)}.jpg"
+             data-id="${esc(h.id)}" data-code="${esc(h.code || '')}" data-name="${esc(h.name || '-')}"
+             data-time="${esc(h.time || '-')}" data-res="${esc(h.result)}" title="คลิกเพื่อดูภาพขยาย">`
+      : '<span style="color:#94a3b8; font-size:0.8rem;">-</span>';
+    return `
+      <tr>
+        <td style="padding:8px 12px;"><code style="font-weight:700; color:var(--text); background:rgba(0,0,0,0.05); padding:2px 6px; border-radius:4px;">#LOG-${esc(h.id)}</code></td>
+        <td style="padding:8px 12px; font-size:0.85rem;">${esc(h.time || '-')}</td>
+        <td style="padding:8px 12px;">${badge(h.result)}</td>
+        <td style="padding:8px 12px; font-size:0.85rem;">${esc(miss(h.missing))}</td>
+        <td style="padding:8px 12px; text-align:center;">${imgCell}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function filterEmpHistory(mode) {
+  currentEmpHistoryFilter = mode;
+  document.querySelectorAll('.emp-hist-filter').forEach(btn => {
+    btn.style.background = '#fff';
+    btn.style.color = '#475569';
+    btn.style.borderColor = '#cbd5e1';
+  });
+  const activeBtn = mode === 'all' ? $('btnEmpHistAll') : (mode === 'pass' ? $('btnEmpHistPass') : $('btnEmpHistFail'));
+  if (activeBtn) {
+    if (mode === 'all') {
+      activeBtn.style.background = '#1e293b';
+      activeBtn.style.color = '#fff';
+      activeBtn.style.borderColor = '#1e293b';
+    } else if (mode === 'pass') {
+      activeBtn.style.background = '#16a34a';
+      activeBtn.style.color = '#fff';
+      activeBtn.style.borderColor = '#16a34a';
+    } else {
+      activeBtn.style.background = '#dc2626';
+      activeBtn.style.color = '#fff';
+      activeBtn.style.borderColor = '#dc2626';
+    }
+  }
+  renderEmpHistoryTable();
 }
 
 function closeEmployeeHistoryModal() {
