@@ -464,7 +464,14 @@
     </section>
 
     <section>
-      <h2>ประวัติการตรวจล่าสุด (Recent Check Logs)</h2>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h2 style="margin:0;">ประวัติการตรวจล่าสุด (Recent Check Logs)</h2>
+        <button id="btnClearLogs" style="background:#fff; border:1px solid #ef4444; color:#ef4444; padding:6px 14px; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.15s ease;"
+                onmouseover="this.style.background='#ef4444'; this.style.color='#fff';"
+                onmouseout="this.style.background='#fff'; this.style.color='#ef4444';">
+          ล้างประวัติผลตรวจทั้งหมด
+        </button>
+      </div>
       <table>
         <thead>
           <tr><th>ID Log</th><th>เวลา</th><th>รหัส</th><th>ชื่อ</th><th>ผลตรวจ</th><th>สิ่งที่ขาด</th><th>ภาพบันทึก</th></tr>
@@ -1314,6 +1321,25 @@ document.addEventListener('keydown', e => {
 $('logs').addEventListener('click', e => {
   const thumb = e.target.closest('.log-thumb');
   if (thumb) openImgModal(thumb.dataset);
+});
+
+// Clear All Check Logs
+$('btnClearLogs').addEventListener('click', async () => {
+  if (!confirm('ยืนยันที่จะลบประวัติการตรวจ (Check Logs) และรูปภาพบันทึกทั้งหมดออกจากฐานข้อมูลหรือไม่?')) {
+    return;
+  }
+  try {
+    const res = await fetch('/api/logs', { method: 'DELETE' });
+    const data = await res.json();
+    if (data.status === 'success') {
+      await loadLogsAndData();
+      alert('ล้างประวัติการตรวจทั้งหมดเรียบร้อยแล้ว');
+    } else {
+      alert('เกิดข้อผิดพลาด: ' + (data.message || 'ไม่สามารถลบข้อมูลได้'));
+    }
+  } catch (err) {
+    alert('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้: ' + err);
+  }
 });
 
 // Add / Delete Employee

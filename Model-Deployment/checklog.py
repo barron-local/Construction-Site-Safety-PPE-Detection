@@ -107,6 +107,18 @@ def today_summary():
     return {'date': today, 'counts': counts, 'employees': rows, 'unknown': unknown}
 
 
+def clear_logs():
+    """ล้างประวัติการตรวจ (check_logs) และรูปภาพบันทึก (check_images) ทั้งหมดออกจากฐานข้อมูล"""
+    _q('DELETE FROM check_images')
+    _q('DELETE FROM check_logs')
+    # รีเซ็ต auto-increment ของ sqlite_sequence (ถ้ามี)
+    try:
+        _q("DELETE FROM sqlite_sequence WHERE name IN ('check_logs', 'check_images')")
+    except Exception:
+        pass
+    return True
+
+
 class CheckRecorder:
     """จำรหัสพนักงานของรอบตรวจปัจจุบัน และบันทึกผลเมื่อสถานะเปลี่ยนจาก checking เป็น pass/fail"""
 
