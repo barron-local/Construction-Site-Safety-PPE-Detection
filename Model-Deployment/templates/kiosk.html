@@ -75,7 +75,26 @@
   body[data-state="pass"] .sign { background: var(--green); }
   body[data-state="fail"] .sign { background: var(--red); }
 
-  .who { min-height: 1.5em; font-size: clamp(1.1rem, 2.8vmin, 2rem); font-weight: 700; text-align: center; }
+  .who {
+    min-height: 1.5em;
+    font-size: clamp(1.1rem, 2.8vmin, 2rem);
+    font-weight: 700;
+    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+  .who-avatar {
+    width: clamp(34px, 4.2vmin, 48px);
+    height: clamp(34px, 4.2vmin, 48px);
+    border-radius: 50%;
+    object-fit: cover;
+    background: #f1f5f9;
+    border: 2px solid rgba(255,255,255,0.8);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    flex-shrink: 0;
+  }
   .verdict { font-weight: 800; line-height: 1.05; font-size: clamp(3.5rem, 13vmin, 11rem); }
   .detail { font-size: clamp(1.25rem, 3.4vmin, 2.4rem); line-height: 1.35; max-width: 28ch; }
 
@@ -827,7 +846,15 @@ function render(s) {
 
   $('verdict').textContent = verdict;
   $('detail').textContent = detail;
-  $('who').textContent = whoText;
+  
+  if (e && e.code) {
+    $('who').innerHTML = `
+      <img class="who-avatar" src="/api/employees/${encodeURIComponent(e.code)}/photo" alt="Profile">
+      <span>${esc(whoText)}</span>
+    `;
+  } else {
+    $('who').textContent = whoText;
+  }
 
   // Show employee input ONLY when in 'badge' step (ระบุตัวตน)
   const empGroup = $('empGroup');

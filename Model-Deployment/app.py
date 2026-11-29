@@ -1,4 +1,4 @@
-from flask import Flask, render_template, Response, jsonify, request, send_file, redirect
+from flask import Flask, render_template, Response, jsonify, request, send_file, redirect, make_response
 from flask_socketio import SocketIO, emit
 import cv2
 from ultralytics import YOLO
@@ -814,9 +814,65 @@ def api_today():
 @app.route('/api/employees', methods=['GET', 'POST'])
 def api_employees():
     if request.method == 'POST':
-        added = checklog.add_employees((request.json or {}).get('text', ''))
-        return jsonify({'added': added})
+        # รองรับทั้ง JSON แบบ text เดิม และ multipart/form-data สำหรับอัปโหลดพร้อมรูปโปรไฟล์
+        if request.content_type and 'multipart/form-data' in request.content_type:
+            code = (request.form.get('code') or '').strip()
+            name = (request.form.get('name') or '').strip()
+            if not checklog.valid_code(code):
+                return jsonify({'status': 'error', 'message': 'รหัสพนักงานไม่ถูกต้อง'}), 400
+            
+            checklog.add_employees(f"{code},{name}")
+            photo_file = request.files.get('photo')
+            if photo_file and photo_file.filename:
+                photo_bytes = photo_file.read()
+                checklog.save_employee_photo(code, photo_bytes)
+            return jsonify({'status': 'success', 'added': 1, 'code': code})
+
+        # JSON text bulk add
+        data = request.json or {}
+        single_code = (data.get('code') or '').strip()
+        if single_code:
+            name = (data.get('name') or '').strip()
+            checklog.add_employees(f"{single_code},{name}")
+            return jsonify({'status': 'success', 'added': 1, 'code': single_code})
+            
+        added = checklog.add_employees(data.get('text', ''))
+        return jsonify({'status': 'success', 'added': added})
     return jsonify(checklog.today_summary()['employees'])
+
+@app.route('/api/employees/<code>/photo', methods=['GET', 'POST', 'DELETE'])
+def api_employee_photo(code):
+    if request.method == 'DELETE':
+        checklog._q('DELETE FROM employee_photos WHERE code = ?', (code,))
+        return jsonify({'status': 'success'})
+        
+    if request.method == 'POST':
+        photo_file = request.files.get('photo')
+        if photo_file and photo_file.filename:
+            photo_bytes = photo_file.read()
+            checklog.save_employee_photo(code, photo_bytes)
+            return jsonify({'status': 'success'})
+        return jsonify({'status': 'error', 'message': 'ไม่พบไฟล์รูปภาพ'}), 400
+
+    # GET photo
+    photo_bytes = checklog.get_employee_photo(code)
+    if not photo_bytes:
+        # ส่ง default user avatar SVG ทันที
+        svg_avatar = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="128" height="128" fill="#94a3b8">
+          <circle cx="12" cy="12" r="12" fill="#f1f5f9"/>
+          <path fill="#94a3b8" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+        </svg>"""
+        resp = make_response(svg_avatar)
+        resp.headers['Content-Type'] = 'image/svg+xml'
+        resp.headers['Cache-Control'] = 'public, max-age=3600'
+        return resp
+        
+    import io
+    # ตรวจสอบว่าเป็น png หรือ jpeg
+    mimetype = 'image/png' if photo_bytes.startswith(b'\x89PNG') else 'image/jpeg'
+    resp = send_file(io.BytesIO(photo_bytes), mimetype=mimetype)
+    resp.headers['Cache-Control'] = 'private, max-age=86400'
+    return resp
 
 @app.route('/api/employees/<code>', methods=['GET', 'DELETE'])
 def api_employee_detail_or_delete(code):
@@ -833,10 +889,13 @@ def api_employee_detail_or_delete(code):
     history = checklog.employee_logs(code, limit=limit)
     pass_count = sum(1 for h in history if h['result'] == 'pass')
     fail_count = sum(1 for h in history if h['result'] == 'fail')
+    has_photo = checklog.has_employee_photo(code)
     
     return jsonify({
         'code': code,
         'name': name,
+        'has_photo': has_photo,
+        'photo_url': f'/api/employees/{code}/photo' if has_photo else None,
         'stats': {
             'total': len(history),
             'pass': pass_count,

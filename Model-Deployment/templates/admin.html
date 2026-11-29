@@ -599,22 +599,63 @@
 
   <!-- TAB 3: Employee Management -->
   <div id="pane-emp" class="tab-pane">
-    <section>
-      <h2>เพิ่มหรือแก้ไขรายชื่อพนักงาน</h2>
-      <textarea id="bulk" placeholder="ตัวอย่าง:
-1001 ชื่อ นามสกุล
-2001,ชื่อ นามสกุล"></textarea>
-      <div style="display: flex; gap: .75rem; align-items: center;">
-        <button id="add" class="primary">บันทึกรายชื่อ</button>
-        <span id="msg" style="color: var(--blue); font-weight: 500;"></span>
-      </div>
-    </section>
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+      <section>
+        <h2>เพิ่มพนักงานรายคนพร้อมรูปโปรไฟล์ (Add with Profile Photo)</h2>
+        <form id="singleEmpForm" onsubmit="saveSingleEmployee(event)">
+          <div class="form-group" style="margin-bottom:0.75rem;">
+            <label for="newEmpCode" style="font-size:0.85rem; font-weight:600;">รหัสพนักงาน (Employee ID)*:</label>
+            <input type="text" id="newEmpCode" placeholder="เช่น EMP-001 หรือ 1001" required
+                   style="width:100%; padding:0.5rem 0.75rem; border:1px solid #cbd5e1; border-radius:6px; font-family:'Geist Mono', monospace; font-size:0.85rem;">
+          </div>
+          <div class="form-group" style="margin-bottom:0.75rem;">
+            <label for="newEmpName" style="font-size:0.85rem; font-weight:600;">ชื่อ-นามสกุล (Full Name)*:</label>
+            <input type="text" id="newEmpName" placeholder="เช่น นายสมชาย ใจดี" required
+                   style="width:100%; padding:0.5rem 0.75rem; border:1px solid #cbd5e1; border-radius:6px; font-size:0.85rem;">
+          </div>
+          <div class="form-group" style="margin-bottom:1rem;">
+            <label style="font-size:0.85rem; font-weight:600; display:block; margin-bottom:4px;">รูปถ่ายโปรไฟล์ (Profile Photo - ไม่บังคับ):</label>
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div id="newEmpPhotoPreview" style="width:52px; height:52px; border-radius:50%; background:#f1f5f9; border:1px solid #cbd5e1; overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                <svg viewBox="0 0 24 24" width="32" height="32" fill="#94a3b8">
+                  <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                </svg>
+              </div>
+              <input type="file" id="newEmpPhotoInput" accept="image/*" onchange="previewNewEmpPhoto(this)" style="font-size:0.8rem; color:#475569;">
+            </div>
+            <div class="form-hint" style="margin-top:4px;">หากไม่เลือก ระบบจะใช้ Default SVG User Avatar แทนอัตโนมัติ</div>
+          </div>
+          <div style="display:flex; gap:.75rem; align-items:center;">
+            <button type="submit" class="primary">บันทึกพนักงาน</button>
+            <span id="singleMsg" style="color:var(--blue); font-weight:500; font-size:0.85rem;"></span>
+          </div>
+        </form>
+      </section>
+
+      <section>
+        <h2>เพิ่มแบบกลุ่มหลายคน (Bulk Import)</h2>
+        <textarea id="bulk" placeholder="ตัวอย่าง:
+1001 นายสมชาย ใจดี
+2001,นายสมศักดิ์ ขยันงาน" style="height:148px;"></textarea>
+        <div style="display: flex; gap: .75rem; align-items: center; margin-top:0.75rem;">
+          <button id="add" class="primary">บันทึกรายชื่อกลุ่ม</button>
+          <span id="msg" style="color: var(--blue); font-weight: 500; font-size:0.85rem;"></span>
+        </div>
+      </section>
+    </div>
 
     <section>
       <h2>บัญชีรายชื่อพนักงานทั้งหมด (All Registered Employees)</h2>
       <table>
         <thead>
-          <tr><th>รหัส</th><th>ชื่อ</th><th>QR Code สำหรับติดบัตร</th><th>ประวัติการตรวจ</th><th>การจัดการ</th></tr>
+          <tr>
+            <th style="width:56px; text-align:center;">รูปโปรไฟล์</th>
+            <th>รหัส</th>
+            <th>ชื่อ</th>
+            <th>QR Code สำหรับติดบัตร</th>
+            <th>ประวัติการตรวจ</th>
+            <th style="width:70px; text-align:center;">การจัดการ</th>
+          </tr>
         </thead>
         <tbody id="emps"></tbody>
       </table>
@@ -813,10 +854,15 @@
 <div id="empHistoryModal" class="modal-backdrop">
   <div class="modal-box modal-box-large" style="max-width: 860px; text-align: left;">
     <button id="empHistoryClose" class="modal-close" type="button">&times;</button>
-    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.75rem;">
-      <div>
-        <div class="modal-title" id="empHistoryTitle" style="margin:0; text-align:left;">ข้อมูลประวัติพนักงาน</div>
-        <div id="empHistorySubtitle" style="font-size:0.9rem; color:#64748b; margin-top:4px;"></div>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.85rem; flex-wrap:wrap; gap:12px;">
+      <div style="display:flex; align-items:center; gap:14px;">
+        <div id="empHistoryAvatar" style="width:58px; height:58px; border-radius:50%; background:#f1f5f9; border:2px solid #e2e8f0; overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+          <img id="empHistoryAvatarImg" src="" alt="Profile" style="width:100%; height:100%; object-fit:cover;">
+        </div>
+        <div>
+          <div class="modal-title" id="empHistoryTitle" style="margin:0; text-align:left;">ข้อมูลประวัติพนักงาน</div>
+          <div id="empHistorySubtitle" style="font-size:0.9rem; color:#64748b; margin-top:2px;"></div>
+        </div>
       </div>
       <div id="empHistoryStats" style="display:flex; gap:8px;"></div>
     </div>
@@ -1618,13 +1664,17 @@ async function loadLogsAndData() {
 
     $('emps').innerHTML = employees.map(e => `
       <tr>
+        <td style="text-align:center;">
+          <img src="/api/employees/${encodeURIComponent(e.code)}/photo" alt="avatar"
+               style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:1px solid #cbd5e1; vertical-align:middle; background:#f1f5f9;">
+        </td>
         <td><b>${esc(e.code)}</b></td>
         <td>${esc(e.name || '-')}</td>
         <td><button class="link qr" data-qr="${esc(e.code)}" data-name="${esc(e.name || '')}">ดูและดาวน์โหลด QR บัตร</button></td>
         <td><button class="link view-history" data-code="${esc(e.code)}" data-name="${esc(e.name || '')}" style="color:var(--blue); font-weight:600;">ดูประวัติย้อนหลัง</button></td>
-        <td><button class="link del" data-del="${esc(e.code)}">ลบ</button></td>
+        <td style="text-align:center;"><button class="link del" data-del="${esc(e.code)}">ลบ</button></td>
       </tr>
-    `).join('') || '<tr><td colspan="5" style="text-align:center; color:var(--muted);">ยังไม่มีรายชื่อพนักงาน</td></tr>';
+    `).join('') || '<tr><td colspan="6" style="text-align:center; color:var(--muted);">ยังไม่มีรายชื่อพนักงาน</td></tr>';
 
   } catch (err) {
     console.error('Error fetching data:', err);
@@ -1675,6 +1725,7 @@ function closeImgModal() {
 async function openEmployeeHistoryModal(code, empName = '') {
   $('empHistoryTitle').textContent = `ประวัติการตรวจ: ${code}`;
   $('empHistorySubtitle').textContent = empName ? `ชื่อ-นามสกุล: ${empName}` : `รหัสพนักงาน: ${code}`;
+  $('empHistoryAvatarImg').src = `/api/employees/${encodeURIComponent(code)}/photo`;
   $('empHistoryStats').innerHTML = '';
   $('empHistoryTableBody').innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:1.5rem;">กำลังโหลดประวัติย้อนหลัง...</td></tr>`;
   $('empHistoryModal').classList.add('active');
@@ -1880,6 +1931,63 @@ $('btnClearLogs').addEventListener('click', async () => {
     showNotionAlert('เกิดข้อผิดพลาด', 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้: ' + err, 'danger');
   }
 });
+
+// Profile Photo Preview & Single Employee Save
+function previewNewEmpPhoto(input) {
+  const preview = $('newEmpPhotoPreview');
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      preview.innerHTML = `<img src="${e.target.result}" style="width:100%; height:100%; object-fit:cover;">`;
+    };
+    reader.readAsDataURL(input.files[0]);
+  } else {
+    preview.innerHTML = `
+      <svg viewBox="0 0 24 24" width="32" height="32" fill="#94a3b8">
+        <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+      </svg>`;
+  }
+}
+
+async function saveSingleEmployee(e) {
+  e.preventDefault();
+  const code = $('newEmpCode').value.trim();
+  const name = $('newEmpName').value.trim();
+  const photoInput = $('newEmpPhotoInput');
+  const msg = $('singleMsg');
+
+  if (!code || !name) return;
+
+  const formData = new FormData();
+  formData.append('code', code);
+  formData.append('name', name);
+  if (photoInput.files && photoInput.files[0]) {
+    formData.append('photo', photoInput.files[0]);
+  }
+
+  try {
+    msg.textContent = 'กำลังบันทึก...';
+    const res = await fetch('/api/employees', {
+      method: 'POST',
+      body: formData
+    });
+    const data = await res.json();
+    if (res.ok) {
+      msg.textContent = 'บันทึกสำเร็จ!';
+      $('newEmpCode').value = '';
+      $('newEmpName').value = '';
+      photoInput.value = '';
+      previewNewEmpPhoto(photoInput);
+      loadLogsAndData();
+      showToast(`เพิ่มพนักงาน ${code} (${name}) เรียบร้อยแล้ว`, true);
+      setTimeout(() => { msg.textContent = ''; }, 3000);
+    } else {
+      msg.textContent = data.message || 'บันทึกไม่สำเร็จ';
+    }
+  } catch (err) {
+    msg.textContent = 'เกิดข้อผิดพลาดในการบันทึก';
+  }
+}
 
 // Add / Delete Employee
 $('add').addEventListener('click', async () => {

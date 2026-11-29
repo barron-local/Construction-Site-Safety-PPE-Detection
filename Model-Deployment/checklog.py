@@ -23,6 +23,7 @@ def init():
        'checked_at TEXT NOT NULL, result TEXT NOT NULL, missing TEXT NOT NULL DEFAULT "")')
     _q('CREATE INDEX IF NOT EXISTS idx_check_logs_time ON check_logs (checked_at)')
     _q('CREATE TABLE IF NOT EXISTS check_images (log_id INTEGER PRIMARY KEY, jpg BLOB NOT NULL)')
+    _q('CREATE TABLE IF NOT EXISTS employee_photos (code TEXT PRIMARY KEY, photo BLOB NOT NULL)')
 
 
 def valid_code(code):
@@ -56,7 +57,32 @@ def add_employees(text):
 
 
 def delete_employee(code):
+    _q('DELETE FROM employee_photos WHERE code = ?', (code,))
     _q('DELETE FROM employees WHERE code = ?', (code,))
+
+
+def save_employee_photo(code, photo_bytes):
+    """บันทึกภาพถ่ายโปรไฟล์ของพนักงานลงในฐานข้อมูล (JPG/PNG bytes)"""
+    if not valid_code(code) or not photo_bytes:
+        return False
+    _q('INSERT OR REPLACE INTO employee_photos (code, photo) VALUES (?, ?)', (code, sqlite3.Binary(photo_bytes)))
+    return True
+
+
+def get_employee_photo(code):
+    """ดึงภาพถ่ายโปรไฟล์ของพนักงาน (คืนค่า bytes หรือ None ถ้าไม่มี)"""
+    if not valid_code(code):
+        return None
+    rows = _q('SELECT photo FROM employee_photos WHERE code = ?', (code,))
+    return bytes(rows[0][0]) if rows else None
+
+
+def has_employee_photo(code):
+    """ตรวจสอบว่าพนักงานคนนี้มีรูปโปรไฟล์หรือไม่"""
+    if not valid_code(code):
+        return False
+    rows = _q('SELECT 1 FROM employee_photos WHERE code = ?', (code,))
+    return bool(rows)
 
 
 def log_check(code, result, missing):
@@ -110,7 +136,10 @@ def today_summary():
         r = latest.get(code)
         status = r[1] if r else 'none'
         counts[status] += 1
+        has_photo = has_employee_photo(code)
         rows.append({'code': code, 'name': name, 'status': status,
+                     'has_photo': has_photo,
+                     'photo_url': f'/api/employees/{code}/photo' if has_photo else None,
                      'time': r[3] if r else None, 'missing': r[2].split(',') if r and r[2] else []})
     unknown = dict(_q('SELECT result, COUNT(*) FROM check_logs WHERE checked_at >= ? AND '
                       '(emp_code IS NULL OR emp_code NOT IN (SELECT code FROM employees)) GROUP BY result',
@@ -191,7 +220,15 @@ class CheckRecorder:
         with self.lock:
             if self.code and self.prev == 'idle' and time.time() - self.code_time > CODE_TTL:
                 self.code = None
-            return {'code': self.code, 'name': self.name} if self.code else None
+            if not self.code:
+                return None
+            has_photo = has_employee_photo(self.code)
+            return {
+                'code': self.code,
+                'name': self.name,
+                'has_photo': has_photo,
+                'photo_url': f'/api/employees/{self.code}/photo'
+            }
 
     def observe(self, st):
         """คืน {'id', 'result'} ของแถวที่เพิ่งบันทึก ถ้ารอบนี้เพิ่งตัดสินผล ไม่งั้นคืน None"""
