@@ -350,7 +350,7 @@ class LineNotifier:
         test_img = "https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=700&q=80"
 
         bubble = self.build_notion_flex_bubble(
-            title="ผ่านการตรวจอุปกรณ์ PPE (ทดสอบ)",
+            title="ผ่านการตรวจอุปกรณ์ PPE",
             worker_id="EMP-001",
             worker_name="นายสมชาย ใจดี",
             timestamp=now_str,
@@ -363,7 +363,7 @@ class LineNotifier:
 
         flex_msg = {
             "type": "flex",
-            "altText": "แจ้งเตือนผลการตรวจ PPE (ทดสอบระบบ)",
+            "altText": "แจ้งเตือนผลการตรวจ PPE",
             "contents": bubble
         }
 
