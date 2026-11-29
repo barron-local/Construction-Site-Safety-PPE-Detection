@@ -126,27 +126,27 @@ class DiscordNotifier:
             {"name": "\u200b", "value": "\u200b", "inline": True},
         ]
 
-        # กล่องรายการตรวจสอบอุปกรณ์ PPE กรอบสีเข้มเหมือน Preview
+        # กล่องรายการตรวจสอบอุปกรณ์ PPE: ใช้ช่องว่างพอดีๆ หรือขีดแบ่ง เพื่อไม่ให้ยาวเกินจน Discord ตัดขึ้นบรรทัดใหม่
         chk_items = []
         if req.get('helmet', True):
             has_helmet = not any('helmet' in m or 'hardhat' in m for m in missing_set)
             res_str = "สวมใส่เรียบร้อย" if has_helmet else "ไม่พบอุปกรณ์"
-            chk_items.append(f"{'หมวกนิรภัย (Hardhat)':<26} {res_str}")
+            chk_items.append(f"หมวกนิรภัย (Hardhat) : {res_str}")
 
         if req.get('vest', True):
             has_vest = not any('vest' in m for m in missing_set)
             res_str = "สวมใส่เรียบร้อย" if has_vest else "ไม่พบอุปกรณ์"
-            chk_items.append(f"{'เสื้อสะท้อนแสง (Safety Vest)':<26} {res_str}")
+            chk_items.append(f"เสื้อสะท้อนแสง (Vest) : {res_str}")
 
         if req.get('mask', False):
             has_mask = not any('mask' in m for m in missing_set)
             res_str = "สวมใส่เรียบร้อย" if has_mask else "ไม่พบอุปกรณ์"
-            chk_items.append(f"{'หน้ากากอนามัย (Mask)':<26} {res_str}")
+            chk_items.append(f"หน้ากากอนามัย (Mask)  : {res_str}")
 
         if chk_items:
             fields.append({
                 "name": "\u200b",
-                "value": "```ansi\n" + "\n".join(chk_items) + "\n```",
+                "value": "```\n" + "\n".join(chk_items) + "\n```",
                 "inline": False
             })
 
