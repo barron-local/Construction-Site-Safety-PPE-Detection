@@ -55,7 +55,15 @@ DEFAULT_SETTINGS = {
     'device': 'gpu',
     'selected_model': 'yolov8s_master',  # 'yolov8s_master' (โมเดลเดิมเสถียร), 'yolo11m_custom_sota', 'yolo11x_sota'
     'kiosk_pass_history_mode': 'latest',  # 'latest' or 'all'
-    'show_test_scenarios': False  # ควบคุมการแสดงผลแถบเลือกภาพทดสอบจำลองบนหน้า /kiosk
+    'show_test_scenarios': False,  # ควบคุมการแสดงผลแถบเลือกภาพทดสอบจำลองบนหน้า /kiosk
+    'line_notify': {
+        'enabled': True,
+        'channel_token': 'M1HjE50YXcJSL2hj6sNPqSdAveY8+SZ7FCav7MRBKOwXexzGqytHsDYQRr9GtyfQKG7rhffbmaH3OdfVMV0ZMnqvaDpcz0kiYzm3IPPh2pXuQaXa5x8aqoKHDl9tR8xRIEEpqBTu+wQC+0pbVyZCtgdB04t89/1O/w1cDnyilFU=',
+        'destination_id': 'U8dc3bdc8eee02fe5efe3d17ada13da80',
+        'notify_on_pass': True,
+        'notify_on_fail': True,
+        'public_base_url': ''
+    }
 }
 
 def load_settings():
