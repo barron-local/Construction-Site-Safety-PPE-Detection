@@ -102,55 +102,56 @@ class DiscordNotifier:
 
     def build_embed(self, worker_id, worker_name, is_pass, missing_list, log_id, has_image=False):
         """
-        สร้าง Discord Embed สไตล์ Minimal Notion สะอาดตา อ่านง่าย สบายตา 100%
+        สร้าง Discord Embed สไตล์ Minimal Notion สะอาดตา เป็นระเบียบ (No Emoji)
         """
         now_str = time.strftime('%Y-%m-%d %H:%M:%S')
         color = 0x22C55E if is_pass else 0xEF4444  # เขียว Emerald หรือ แดง Red
-        status_text = "🟢 อนุญาตให้เข้าพื้นที่" if is_pass else "🔴 ไม่อนุญาตให้เข้าพื้นที่"
+        status_text = "อนุญาตให้เข้าพื้นที่" if is_pass else "ไม่อนุญาตให้เข้าพื้นที่"
 
         cfg = self._get_config()
         req = cfg.get('required_ppe', {})
         missing_set = set([m.lower().strip() for m in (missing_list or [])])
 
-        # จัด Fields คู่อ่านง่าย ชัดเจน แบบ 2 คอลัมน์ (Inline Fields)
-        fields = [
-            {"name": "รหัสพนักงาน", "value": f"`{worker_id or 'ไม่ระบุ'}`", "inline": True},
-            {"name": "ชื่อ-นามสกุล", "value": f"**{worker_name or '-'}**", "inline": True},
-            {"name": "วัน-เวลา", "value": now_str, "inline": True},
-            {"name": "สถานะการเข้าพื้นที่", "value": f"**{status_text}**", "inline": False},
+        w_id = worker_id or 'ไม่ระบุ'
+        w_name = worker_name or '-'
+
+        # สร้างข้อความเรียงลงมาตามลำดับอย่างเป็นระเบียบชัดเจน (No Emoji)
+        desc_lines = [
+            "**รหัสพนักงาน**",
+            f"{w_id}",
+            "",
+            "**ชื่อ-นามสกุล**",
+            f"{w_name}",
+            "",
+            "**วัน-เวลา**",
+            f"{now_str}",
+            "",
+            "**สถานะ**",
+            f"**{status_text}**",
+            "",
+            "**รายการตรวจสอบอุปกรณ์ PPE**"
         ]
 
-        # Checklist อุปกรณ์ PPE แสดงเป็นรายการชัดเจน ไม่ต้องเพ่ง ไม่ติดโค้ดบล็อก
-        checklist_items = []
+        # รายการอุปกรณ์ PPE (เรียบหรู ชัดเจน ไม่มีอีโมจิ)
         if req.get('helmet', True):
             has_helmet = not any('helmet' in m or 'hardhat' in m for m in missing_set)
-            icon = "✅" if has_helmet else "❌"
             res_str = "สวมใส่เรียบร้อย" if has_helmet else "ไม่พบอุปกรณ์"
-            checklist_items.append(f"{icon} **หมวกนิรภัย (Hardhat)** ─ {res_str}")
+            desc_lines.append(f"หมวกนิรภัย (Hardhat) ─ {res_str}")
 
         if req.get('vest', True):
             has_vest = not any('vest' in m for m in missing_set)
-            icon = "✅" if has_vest else "❌"
             res_str = "สวมใส่เรียบร้อย" if has_vest else "ไม่พบอุปกรณ์"
-            checklist_items.append(f"{icon} **เสื้อสะท้อนแสง (Safety Vest)** ─ {res_str}")
+            desc_lines.append(f"เสื้อสะท้อนแสง (Safety Vest) ─ {res_str}")
 
         if req.get('mask', False):
             has_mask = not any('mask' in m for m in missing_set)
-            icon = "✅" if has_mask else "❌"
             res_str = "สวมใส่เรียบร้อย" if has_mask else "ไม่พบอุปกรณ์"
-            checklist_items.append(f"{icon} **หน้ากากอนามัย (Mask)** ─ {res_str}")
-
-        if checklist_items:
-            fields.append({
-                "name": "รายการตรวจสอบอุปกรณ์ PPE",
-                "value": "\n".join(checklist_items),
-                "inline": False
-            })
+            desc_lines.append(f"หน้ากากอนามัย (Mask) ─ {res_str}")
 
         embed = {
             "title": "PPE Detection System",
+            "description": "\n".join(desc_lines),
             "color": color,
-            "fields": fields,
             "footer": {
                 "text": f"ID #LOG-{log_id}" if log_id else "PPE SYSTEM MONITOR"
             }
