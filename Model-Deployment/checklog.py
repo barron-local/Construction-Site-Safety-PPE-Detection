@@ -107,6 +107,24 @@ def today_summary():
     return {'date': today, 'counts': counts, 'employees': rows, 'unknown': unknown}
 
 
+def delete_logs_by_ids(log_ids):
+    """ลบประวัติการตรวจและรูปภาพตามรายการ ID ที่เลือก (list of ints/strings)"""
+    if not log_ids:
+        return 0
+    clean_ids = []
+    for x in log_ids:
+        try:
+            clean_ids.append(int(x))
+        except (ValueError, TypeError):
+            continue
+    if not clean_ids:
+        return 0
+    placeholders = ','.join('?' for _ in clean_ids)
+    _q(f'DELETE FROM check_images WHERE log_id IN ({placeholders})', clean_ids)
+    _q(f'DELETE FROM check_logs WHERE id IN ({placeholders})', clean_ids)
+    return len(clean_ids)
+
+
 def clear_logs():
     """ล้างประวัติการตรวจ (check_logs) และรูปภาพบันทึก (check_images) ทั้งหมดออกจากฐานข้อมูล"""
     _q('DELETE FROM check_images')

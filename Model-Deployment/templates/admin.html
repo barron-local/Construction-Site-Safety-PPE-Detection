@@ -464,17 +464,34 @@
     </section>
 
     <section>
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:10px;">
         <h2 style="margin:0;">ประวัติการตรวจล่าสุด (Recent Check Logs)</h2>
-        <button id="btnClearLogs" style="background:#fff; border:1px solid #ef4444; color:#ef4444; padding:6px 14px; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.15s ease;"
-                onmouseover="this.style.background='#ef4444'; this.style.color='#fff';"
-                onmouseout="this.style.background='#fff'; this.style.color='#ef4444';">
-          ล้างประวัติผลตรวจทั้งหมด
-        </button>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button id="btnDeleteSelectedLogs" style="background:#fff; border:1px solid #f97316; color:#f97316; padding:6px 14px; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer; display:none; align-items:center; gap:6px; transition:all 0.15s ease;"
+                  onmouseover="this.style.background='#f97316'; this.style.color='#fff';"
+                  onmouseout="this.style.background='#fff'; this.style.color='#f97316';">
+            ลบรายการที่เลือก (<span id="selectedCount">0</span>)
+          </button>
+          <button id="btnClearLogs" style="background:#fff; border:1px solid #ef4444; color:#ef4444; padding:6px 14px; border-radius:6px; font-size:0.82rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.15s ease;"
+                  onmouseover="this.style.background='#ef4444'; this.style.color='#fff';"
+                  onmouseout="this.style.background='#fff'; this.style.color='#ef4444';">
+            ล้างทั้งหมด
+          </button>
+        </div>
       </div>
       <table>
         <thead>
-          <tr><th>ID Log</th><th>เวลา</th><th>รหัส</th><th>ชื่อ</th><th>ผลตรวจ</th><th>สิ่งที่ขาด</th><th>ภาพบันทึก</th></tr>
+          <tr>
+            <th style="width:36px; text-align:center;"><input type="checkbox" id="checkAllLogs" title="เลือกทั้งหมด" style="cursor:pointer; width:16px; height:16px;"></th>
+            <th>ID Log</th>
+            <th>เวลา</th>
+            <th>รหัส</th>
+            <th>ชื่อ</th>
+            <th>ผลตรวจ</th>
+            <th>สิ่งที่ขาด</th>
+            <th>ภาพบันทึก</th>
+            <th style="width:60px; text-align:center;">จัดการ</th>
+          </tr>
         </thead>
         <tbody id="logs"></tbody>
       </table>
@@ -1233,14 +1250,18 @@ async function loadLogsAndData() {
       </tr>
     `).join('') || '<tr><td colspan="5" style="text-align:center; color:var(--muted);">ยังไม่มีประวัติวันนี้</td></tr>';
 
+    const selectedSet = new Set(Array.from(document.querySelectorAll('.log-check:checked')).map(cb => cb.dataset.id));
+
     $('logs').innerHTML = logsList.map(l => {
       const imgCell = l.has_image
         ? `<img class="log-thumb" src="/api/check_image/${encodeURIComponent(l.id)}.jpg"
                data-id="${esc(l.id)}" data-code="${esc(l.code || 'ไม่ทราบ')}" data-name="${esc(l.name || '-')}"
                data-time="${esc(l.time || '-')}" data-res="${esc(l.result)}" title="คลิกเพื่อดูภาพขยาย">`
         : '-';
+      const isChecked = selectedSet.has(String(l.id)) ? 'checked' : '';
       return `
         <tr>
+          <td style="text-align:center;"><input type="checkbox" class="log-check" data-id="${esc(l.id)}" ${isChecked} style="cursor:pointer; width:16px; height:16px;"></td>
           <td><code style="font-weight:700; color:var(--text); background:rgba(0,0,0,0.05); padding:2px 6px; border-radius:4px;">#LOG-${esc(l.id)}</code></td>
           <td>${esc(l.time || '-')}</td>
           <td><b>${esc(l.code || 'ไม่ทราบ')}</b></td>
@@ -1248,9 +1269,11 @@ async function loadLogsAndData() {
           <td>${badge(l.result)}</td>
           <td>${esc(miss(l.missing))}</td>
           <td>${imgCell}</td>
+          <td style="text-align:center;"><button class="link del-single-log" data-id="${esc(l.id)}" style="color:#ef4444; font-size:0.8rem;">ลบ</button></td>
         </tr>
       `;
-    }).join('') || '<tr><td colspan="7" style="text-align:center; color:var(--muted);">ยังไม่มีข้อมูลผลตรวจ</td></tr>';
+    }).join('') || '<tr><td colspan="9" style="text-align:center; color:var(--muted);">ยังไม่มีข้อมูลผลตรวจ</td></tr>';
+    updateBulkDeleteUI();
 
     $('emps').innerHTML = employees.map(e => `
       <tr>
@@ -1318,9 +1341,83 @@ document.addEventListener('keydown', e => {
   }
 });
 
-$('logs').addEventListener('click', e => {
+function updateBulkDeleteUI() {
+  const checked = document.querySelectorAll('.log-check:checked');
+  const count = checked.length;
+  const btn = $('btnDeleteSelectedLogs');
+  const cntSpan = $('selectedCount');
+  const allCheckbox = $('checkAllLogs');
+  const allLogs = document.querySelectorAll('.log-check');
+
+  if (cntSpan) cntSpan.textContent = count;
+  if (btn) btn.style.display = count > 0 ? 'inline-flex' : 'none';
+  if (allCheckbox && allLogs.length > 0) {
+    allCheckbox.checked = (count === allLogs.length);
+    allCheckbox.indeterminate = (count > 0 && count < allLogs.length);
+  }
+}
+
+$('checkAllLogs').addEventListener('change', e => {
+  const isChecked = e.target.checked;
+  document.querySelectorAll('.log-check').forEach(cb => { cb.checked = isChecked; });
+  updateBulkDeleteUI();
+});
+
+$('logs').addEventListener('change', e => {
+  if (e.target.classList.contains('log-check')) {
+    updateBulkDeleteUI();
+  }
+});
+
+// Single Log Delete & Modal Click
+$('logs').addEventListener('click', async e => {
+  const delBtn = e.target.closest('.del-single-log');
+  if (delBtn) {
+    const logId = delBtn.dataset.id;
+    if (!confirm(`ยืนยันที่จะลบประวัติการตรวจ #LOG-${logId} หรือไม่?`)) return;
+    try {
+      const res = await fetch('/api/logs', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [logId] })
+      });
+      const data = await res.json();
+      if (data.status === 'success') {
+        await loadLogsAndData();
+      } else {
+        alert(data.message || 'ไม่สามารถลบได้');
+      }
+    } catch (err) {
+      alert('เกิดข้อผิดพลาด: ' + err);
+    }
+    return;
+  }
+
   const thumb = e.target.closest('.log-thumb');
   if (thumb) openImgModal(thumb.dataset);
+});
+
+// Delete Selected (Bulk)
+$('btnDeleteSelectedLogs').addEventListener('click', async () => {
+  const checked = Array.from(document.querySelectorAll('.log-check:checked')).map(cb => cb.dataset.id);
+  if (!checked.length) return;
+  if (!confirm(`ยืนยันที่จะลบประวัติการตรวจที่เลือกจำนวน ${checked.length} รายการหรือไม่?`)) return;
+  try {
+    const res = await fetch('/api/logs', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: checked })
+    });
+    const data = await res.json();
+    if (data.status === 'success') {
+      await loadLogsAndData();
+      alert(`ลบประวัติที่เลือก ${checked.length} รายการเรียบร้อยแล้ว`);
+    } else {
+      alert(data.message || 'ไม่สามารถลบได้');
+    }
+  } catch (err) {
+    alert('เกิดข้อผิดพลาด: ' + err);
+  }
 });
 
 // Clear All Check Logs

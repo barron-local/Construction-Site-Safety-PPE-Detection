@@ -774,8 +774,14 @@ def api_camera_devices():
 @app.route('/api/logs', methods=['GET', 'DELETE'])
 def api_logs():
     if request.method == 'DELETE':
-        checklog.clear_logs()
-        return jsonify({'status': 'success', 'message': 'ล้างประวัติการตรวจเรียบร้อยแล้ว'})
+        req_json = request.json or {}
+        ids = req_json.get('ids')
+        if ids and isinstance(ids, list):
+            deleted = checklog.delete_logs_by_ids(ids)
+            return jsonify({'status': 'success', 'message': f'ลบประวัติการตรวจที่เลือกแล้ว {deleted} รายการ', 'deleted': deleted})
+        else:
+            checklog.clear_logs()
+            return jsonify({'status': 'success', 'message': 'ล้างประวัติการตรวจทั้งหมดเรียบร้อยแล้ว'})
     limit = min(request.args.get('limit', 50, type=int), 500)
     return jsonify(checklog.recent_logs(limit))
 
