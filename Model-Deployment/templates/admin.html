@@ -467,7 +467,7 @@
       <h2>ประวัติการตรวจล่าสุด (Recent Check Logs)</h2>
       <table>
         <thead>
-          <tr><th>เวลา</th><th>รหัส</th><th>ชื่อ</th><th>ผลตรวจ</th><th>สิ่งที่ขาด</th><th>ภาพบันทึก</th></tr>
+          <tr><th>ID Log</th><th>เวลา</th><th>รหัส</th><th>ชื่อ</th><th>ผลตรวจ</th><th>สิ่งที่ขาด</th><th>ภาพบันทึก</th></tr>
         </thead>
         <tbody id="logs"></tbody>
       </table>
@@ -1234,6 +1234,7 @@ async function loadLogsAndData() {
         : '-';
       return `
         <tr>
+          <td><code style="font-weight:700; color:var(--text); background:rgba(0,0,0,0.05); padding:2px 6px; border-radius:4px;">#LOG-${esc(l.id)}</code></td>
           <td>${esc(l.time || '-')}</td>
           <td><b>${esc(l.code || 'ไม่ทราบ')}</b></td>
           <td>${esc(l.name || '-')}</td>
@@ -1242,7 +1243,7 @@ async function loadLogsAndData() {
           <td>${imgCell}</td>
         </tr>
       `;
-    }).join('') || '<tr><td colspan="6" style="text-align:center; color:var(--muted);">ยังไม่มีข้อมูลผลตรวจ</td></tr>';
+    }).join('') || '<tr><td colspan="7" style="text-align:center; color:var(--muted);">ยังไม่มีข้อมูลผลตรวจ</td></tr>';
 
     $('emps').innerHTML = employees.map(e => `
       <tr>
@@ -1284,8 +1285,9 @@ function openImgModal(d) {
   const time = d.time || '';
   const res = d.res || '';
   const resBadge = res === 'pass' ? '<span class="badge pass">ผ่าน</span>' : res === 'fail' ? '<span class="badge fail">ไม่ผ่าน</span>' : '';
+  const logBadge = d.id ? '<code style="font-weight:700; color:var(--text); background:rgba(0,0,0,0.05); padding:2px 6px; border-radius:4px;">#LOG-' + esc(d.id) + '</code> · ' : '';
   
-  $('imgModalInfo').innerHTML = 'เวลา: <b>' + esc(time) + '</b> · รหัส: <b>' + esc(code) + '</b>' + (name ? ' (' + esc(name) + ')' : '') + ' · ผลตรวจ: ' + resBadge;
+  $('imgModalInfo').innerHTML = logBadge + 'เวลา: <b>' + esc(time) + '</b> · รหัส: <b>' + esc(code) + '</b>' + (name ? ' (' + esc(name) + ')' : '') + ' · ผลตรวจ: ' + resBadge;
   const url = '/api/check_image/' + encodeURIComponent(d.id) + '.jpg';
   $('imgModalSrc').src = url;
   $('imgModalDownload').href = url;
