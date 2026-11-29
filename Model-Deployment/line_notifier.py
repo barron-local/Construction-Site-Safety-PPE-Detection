@@ -219,7 +219,12 @@ class LineNotifier:
                 "size": "full",
                 "aspectRatio": "4:3",
                 "aspectMode": "fit",
-                "backgroundColor": "#1E293B"
+                "backgroundColor": "#1E293B",
+                "action": {
+                    "type": "uri",
+                    "label": "View Image",
+                    "uri": image_url
+                }
             }
 
         return bubble
