@@ -682,6 +682,12 @@ def kiosk_preview_page():
     from flask import redirect
     return redirect('/kiosk')
 
+@app.route('/wiring')
+@app.route('/hardware_wiring')
+def wiring_simulator_page():
+    """Interactive realistic hardware wiring visualizer & simulator"""
+    return render_template('wiring_simulator.html')
+
 @app.route('/api/kiosk_state')
 def kiosk_state_api():
     state = kiosk.get_state()

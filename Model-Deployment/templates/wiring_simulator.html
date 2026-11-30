@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบจำลองการต่อวงจรตู้ควบคุม PPE Kiosk (Hardware Wiring Simulator)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #070a13;
+      --card-bg: #0f172a;
+      --border-color: #334155;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --purple: #a855f7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: #f1f5f9;
+      font-family: 'Chakra Petch', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+      overflow-x: auto;
+    }
+
+    /* Top Control Bar */
+    header {
+      background: #0f172a;
+      border-bottom: 2px solid #1e293b;
+      padding: 0.85rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .header-badge {
+      background: #0284c7;
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      letter-spacing: 0.5px;
+    }
+    .header-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .header-actions {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+    }
+    .btn-sim {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      padding: 7px 16px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn-sim:hover { background: #334155; }
+    .btn-sim.active-pass {
+      background: #15803d !important;
+      border-color: #22c55e !important;
+      box-shadow: 0 0 14px rgba(34, 197, 94, 0.45);
+    }
+    .btn-sim.active-checking {
+      background: #a16207 !important;
+      border-color: #eab308 !important;
+      box-shadow: 0 0 14px rgba(234, 179, 8, 0.45);
+    }
+    .btn-sim.active-fail {
+      background: #b91c1c !important;
+      border-color: #ef4444 !important;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.45);
+    }
+
+    /* Main Workspace Canvas */
+    .canvas-container {
+      position: relative;
+      width: 1480px;
+      height: 900px;
+      margin: 1.5rem auto;
+      background: 
+        radial-gradient(circle at 50% 50%, rgba(30, 41, 59, 0.5) 0%, transparent 80%),
+        linear-gradient(to right, #131b2e 1px, transparent 1px),
+        linear-gradient(to bottom, #131b2e 1px, transparent 1px);
+      background-size: 100% 100%, 30px 30px, 30px 30px;
+      background-color: #0b0f19;
+      border: 2px solid #1e293b;
+      border-radius: 12px;
+      box-shadow: inset 0 0 40px rgba(0,0,0,0.8), 0 25px 50px -12px rgba(0,0,0,0.7);
+    }
+
+    svg#wiresSvg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .wire {
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.2s, stroke-width 0.2s, filter 0.2s;
+    }
+    .wire:hover {
+      stroke-width: 5px !important;
+      filter: drop-shadow(0 0 10px currentColor);
+    }
+
+    /* Component Enclosures */
+    .module-box {
+      position: absolute;
+      background: var(--card-bg);
+      border: 2px solid var(--border-color);
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.7);
+      z-index: 10;
+    }
+    .module-label {
+      background: #1e293b;
+      padding: 5px 12px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #94a3b8;
+      border-top-left-radius: 8px;
+      border-top-right-radius: 8px;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* 1. Arduino UNO R3 (Exact Blue Teal Board) */
+    #boardArduino {
+      top: 420px;
+      left: 50px;
+      width: 400px;
+      height: 290px;
+      background: #00878F; /* Authentic Arduino Teal */
+      border: 3px solid #005F66;
+    }
+    .uno-pcb-label {
+      position: absolute;
+      top: 50px;
+      left: 140px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: rgba(255, 255, 255, 0.85);
+      letter-spacing: 1px;
+    }
+    .uno-chip-dip28 {
+      position: absolute;
+      top: 155px;
+      left: 150px;
+      width: 135px;
+      height: 34px;
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      color: #94a3b8;
+      box-shadow: inset 0 0 6px #000;
+    }
+    .uno-port-usb {
+      position: absolute;
+      top: 25px;
+      left: -10px;
+      width: 58px;
+      height: 62px;
+      background: linear-gradient(180deg, #e2e8f0, #94a3b8);
+      border: 2px solid #64748b;
+      border-radius: 4px;
+      box-shadow: 2px 2px 8px rgba(0,0,0,0.5);
+    }
+    .uno-port-jack {
+      position: absolute;
+      bottom: 30px;
+      left: -10px;
+      width: 52px;
+      height: 68px;
+      background: #1e293b;
+      border: 2px solid #0f172a;
+      border-radius: 6px;
+    }
+
+    /* Female Pin Headers (Black Sockets) */
+    .header-row {
+      position: absolute;
+      background: #111827;
+      border: 1px solid #000;
+      padding: 3px;
+      display: flex;
+    }
+    .digital-header {
+      top: 12px;
+      right: 18px;
+      flex-direction: row-reverse;
+    }
+    .power-header {
+      bottom: 15px;
+      left: 95px;
+      flex-direction: row;
+    }
+    .pin-hole {
+      width: 18px;
+      height: 18px;
+      background: #1f2937;
+      border: 1px solid #374151;
+      margin: 1px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: crosshair;
+    }
+    .pin-hole::after {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: #000;
+      border-radius: 50%;
+    }
+    .pin-tag {
+      position: absolute;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      font-weight: 700;
+      color: #f8fafc;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .digital-header .pin-tag { bottom: -18px; }
+    .power-header .pin-tag { top: -16px; }
+
+    /* 2. Relay Module 8-Channel (Deep Blue Board + Green Terminals) */
+    #boardRelay {
+      top: 420px;
+      left: 520px;
+      width: 500px;
+      height: 330px;
+      background: #1e3a8a; /* Deep Blue PCB */
+      border: 3px solid #172554;
+    }
+    .relay-screw-terminals {
+      position: absolute;
+      top: 15px;
+      left: 18px;
+      display: flex;
+      gap: 12px;
+    }
+    .relay-terminal-group {
+      width: 48px;
+      background: #15803d; /* Industrial Green Terminal Block */
+      border: 2px solid #14532d;
+      border-radius: 4px;
+      padding: 4px 2px;
+    }
+    .screw-slot {
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.6rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .metal-screw {
+      width: 11px;
+      height: 11px;
+      background: radial-gradient(circle, #f1f5f9 20%, #64748b 80%);
+      border-radius: 50%;
+      border: 1px solid #0f172a;
+      position: relative;
+    }
+    .metal-screw::after {
+      content: '';
+      position: absolute;
+      top: 4.5px; left: 1px; right: 1px; height: 1.5px;
+      background: #0f172a;
+    }
+    .relay-cubes-row {
+      position: absolute;
+      top: 115px;
+      left: 18px;
+      display: flex;
+      gap: 12px;
+    }
+    .relay-cube {
+      width: 48px;
+      height: 90px;
+      background: #2563eb; /* Songle Blue */
+      border: 1px solid #93c5fd;
+      border-radius: 4px;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-align: center;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    }
+    .relay-pins-control {
+      position: absolute;
+      bottom: 18px;
+      right: 25px;
+      background: #111827;
+      padding: 4px 10px;
+      border-radius: 4px;
+      display: flex;
+      gap: 8px;
+    }
+
+    /* 3. Tower Light XH50-3T/W-J (12V) */
+    #boardTowerLight {
+      top: 70px;
+      left: 1150px;
+      width: 190px;
+      height: 520px;
+      background: #18181b;
+      border: 2px solid #27272a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 20px;
+    }
+    .tower-lens {
+      width: 90px;
+      height: 60px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      border: 2px solid rgba(255,255,255,0.2);
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .lens-red { background: #7f1d1d; }
+    .lens-yellow { background: #713f12; }
+    .lens-green { background: #14532d; }
+    .lens-buzzer {
+      width: 90px;
+      height: 48px;
+      background: #27272a;
+      border: 2px solid #3f3f46;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #a1a1aa;
+    }
+
+    /* Glow States */
+    .lens-red.glow {
+      background: #ef4444 !important;
+      box-shadow: 0 0 45px #ef4444, inset 0 0 20px #fff;
+    }
+    .lens-yellow.glow {
+      background: #eab308 !important;
+      box-shadow: 0 0 45px #eab308, inset 0 0 20px #fff;
+    }
+    .lens-green.glow {
+      background: #22c55e !important;
+      box-shadow: 0 0 45px #22c55e, inset 0 0 20px #fff;
+    }
+    .lens-buzzer.glow {
+      background: #ea580c !important;
+      color: #fff;
+      box-shadow: 0 0 35px #ea580c;
+      animation: buzzShake 0.15s infinite alternate;
+    }
+    @keyframes buzzShake {
+      from { transform: translateX(-2px); }
+      to { transform: translateX(2px); }
+    }
+
+    .tower-pole {
+      width: 24px;
+      height: 120px;
+      background: linear-gradient(90deg, #94a3b8, #f1f5f9, #64748b);
+      border-radius: 2px;
+    }
+    .tower-base {
+      width: 125px;
+      height: 38px;
+      background: #27272a;
+      border: 1px solid #3f3f46;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #71717a;
+    }
+    .tower-cable-group {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+      background: #090d16;
+      padding: 6px 12px;
+      border-radius: 20px;
+      border: 1px solid #334155;
+    }
+    .cable-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+    }
+
+    /* 4. Pilot Lamps 22mm (Green & Red) */
+    .pilot-lamp-module {
+      width: 140px;
+      height: 180px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-around;
+      padding: 12px 8px;
+    }
+    #boxPilotGreen { top: 640px; left: 1140px; }
+    #boxPilotRed { top: 640px; left: 1300px; }
+
+    .pilot-lens {
+      width: 65px;
+      height: 65px;
+      border-radius: 50%;
+      border: 4px solid #1e293b;
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.7);
+      transition: all 0.3s;
+    }
+    .p-green { background: #14532d; }
+    .p-red { background: #7f1d1d; }
+    .p-green.glow {
+      background: #22c55e !important;
+      box-shadow: 0 0 35px #22c55e, inset 0 0 12px #fff;
+    }
+    .p-red.glow {
+      background: #ef4444 !important;
+      box-shadow: 0 0 35px #ef4444, inset 0 0 12px #fff;
+    }
+    .lamp-terminals {
+      display: flex;
+      gap: 15px;
+      background: #090d16;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+    }
+    .lamp-screw {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    /* 5. Rotary Selector Switch (XB2-ED33 3-Position) */
+    #boxSwitch {
+      top: 70px;
+      left: 50px;
+      width: 290px;
+      height: 270px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+    }
+    .knob-bezel {
+      width: 100px;
+      height: 100px;
+      background: #1e293b;
+      border: 4px solid #334155;
+      border-radius: 50%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      margin-top: 15px;
+    }
+    .knob-handle {
+      width: 75px;
+      height: 26px;
+      background: #0f172a;
+      border: 2px solid #64748b;
+      border-radius: 13px;
+      transform: rotate(-45deg);
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 6px 15px rgba(0,0,0,0.6);
+    }
+    .knob-handle::before {
+      content: '';
+      position: absolute;
+      left: 7px; top: 7px;
+      width: 12px; height: 8px;
+      background: #fff;
+      border-radius: 2px;
+    }
+    .sw-label-pos {
+      position: absolute;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+    .lbl-auto { top: 8px; left: -20px; }
+    .lbl-lock { top: -24px; left: 34px; }
+    .lbl-manual { top: 8px; right: -30px; }
+
+    .switch-contact-blocks {
+      margin-top: 25px;
+      width: 100%;
+      display: flex;
+      justify-content: space-around;
+    }
+    .contact-block {
+      background: #15803d; /* Green NO block */
+      border: 2px solid #14532d;
+      border-radius: 4px;
+      padding: 6px 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* 6. Power Supply 12V DC (5A) */
+    #boxPowerSupply {
+      top: 70px;
+      left: 480px;
+      width: 380px;
+      height: 180px;
+      padding: 14px;
+    }
+    .ps-terminals-row {
+      display: flex;
+      gap: 16px;
+      margin-top: 35px;
+      background: #090d16;
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+    }
+    .ps-terminal-screw {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    /* Information Tooltip */
+    .pin-legend {
+      position: absolute;
+      bottom: 20px;
+      left: 50px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #334155;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      display: flex;
+      gap: 20px;
+      z-index: 20;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend-color {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Simulator Bar -->
+  <header>
+    <div class="header-left">
+      <span class="header-badge">HARDWARE REALITY DIAGRAM</span>
+      <h1 class="header-title">ผังการต่อวงจรเสมือนจริง: ระบบตู้ควบคุม PPE Kiosk (Arduino UNO + Relay 8CH + Tower Light 12V)</h1>
+    </div>
+
+    <!-- Live Simulation Control Buttons -->
+    <div class="header-actions">
+      <span style="font-size: 0.85rem; color: #94a3b8; margin-right: 4px;">จำลองผลลัพธ์จากกล้อง AI:</span>
+      <button class="btn-sim active-pass" id="btnPass" onclick="setSimState('pass')">🟢 ตรวจผ่าน (PASS)</button>
+      <button class="btn-sim" id="btnChecking" onclick="setSimState('checking')">🟡 รอตรวจ/กำลังตรวจ (CHECK)</button>
+      <button class="btn-sim" id="btnFail" onclick="setSimState('fail')">🔴 ตรวจไม่ผ่าน (FAIL)</button>
+      <div style="width: 1px; height: 26px; background: #334155; margin: 0 4px;"></div>
+      <button class="btn-sim" id="btnWires" onclick="toggleWires()" style="background:#0284c7; border-color:#38bdf8;">🔌 เปิด/ปิดเส้นสายไฟ</button>
+    </div>
+  </header>
+
+  <!-- Interactive Canvas -->
+  <div class="canvas-container" id="canvas">
+    
+    <!-- SVG Layer for Exact Point-to-Point Wires -->
+    <svg id="wiresSvg"></svg>
+
+    <!-- 1. Rotary Selector Switch (XB2-ED33) -->
+    <div class="module-box" id="boxSwitch">
+      <div class="module-label" style="width:100%;">
+        <span>สวิตช์หมุน 3 ทาง (XB2-ED33)</span>
+        <span id="txtSwitchMode" style="color:var(--accent);">โหมด: AUTO</span>
+      </div>
+
+      <div class="knob-bezel" onclick="cycleSwitchMode()" title="คลิกเพื่อหมุนสวิตช์">
+        <span class="sw-label-pos lbl-auto">AUTO</span>
+        <span class="sw-label-pos lbl-lock">LOCK</span>
+        <span class="sw-label-pos lbl-manual">MAN</span>
+        <div class="knob-handle" id="knobPointer"></div>
+      </div>
+
+      <div class="switch-contact-blocks">
+        <div class="contact-block">
+          <span>NO1 (AUTO)</span>
+          <div style="display:flex; justify-content:space-between; gap:10px;">
+            <span id="termSw1_3">(3) COM</span>
+            <span id="termSw1_4">(4) OUT</span>
+          </div>
+        </div>
+        <div class="contact-block">
+          <span>NO2 (MANUAL)</span>
+          <div style="display:flex; justify-content:space-between; gap:10px;">
+            <span id="termSw2_3">(3) COM</span>
+            <span id="termSw2_4">(4) OUT</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Power Supply 12V DC (5A) -->
+    <div class="module-box" id="boxPowerSupply">
+      <div class="module-label" style="width:100%;">
+        <span>แหล่งจ่ายไฟ 12V DC Adapter / Power Supply</span>
+        <span style="color:var(--green);">12V 5A DC OK</span>
+      </div>
+      <p style="font-size:0.75rem; color:#94a3b8; margin-top:8px;">
+        จ่ายไฟเลี้ยง 12V เข้าขา COM ทุกช่องของ Relay และต่อ GND ร่วมไปยังไฟเตือนทั้งหมด
+      </p>
+      <div class="ps-terminals-row">
+        <div class="ps-terminal-screw" style="color:var(--red);">
+          <div class="metal-screw" id="term12V_Pos"></div>
+          <span>+12V (V+)</span>
+        </div>
+        <div class="ps-terminal-screw" style="color:var(--blue);">
+          <div class="metal-screw" id="term12V_Neg"></div>
+          <span>-12V (COM/GND)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Arduino UNO R3 (Exact Teal PCB) -->
+    <div class="module-box" id="boardArduino">
+      <div class="module-label" style="background:#005F66; color:#e0f2fe; width:100%;">
+        <span>บอร์ดควบคุม Arduino UNO R3</span>
+        <span>USB TO PC</span>
+      </div>
+      
+      <div class="uno-port-usb" title="สาย USB เสียบต่อกับคอมพิวเตอร์เพื่อรับคำสั่งจาก AI"></div>
+      <div class="uno-port-jack"></div>
+      <div class="uno-pcb-label">ARDUINO UNO</div>
+      <div class="uno-chip-dip28">ATMEGA328P-PU</div>
+
+      <!-- Digital Pins 0-13 (Top Right) -->
+      <div class="header-row digital-header">
+        <div class="pin-hole" id="pinGND_Top"><span class="pin-tag">GND</span></div>
+        <div class="pin-hole" id="pin13"><span class="pin-tag">13</span></div>
+        <div class="pin-hole" id="pin12"><span class="pin-tag">12</span></div>
+        <div class="pin-hole" id="pin11"><span class="pin-tag">11</span></div>
+        <div class="pin-hole" id="pin10"><span class="pin-tag">10</span></div>
+        <div class="pin-hole" id="pin9"><span class="pin-tag">9</span></div>
+        <div class="pin-hole" id="pin8"><span class="pin-tag">8</span></div>
+        <div class="pin-hole" id="pin7"><span class="pin-tag">7</span></div>
+        <div class="pin-hole" id="pin6"><span class="pin-tag">6</span></div>
+        <div class="pin-hole" id="pin5"><span class="pin-tag">5</span></div>
+        <div class="pin-hole" id="pin4"><span class="pin-tag">4</span></div>
+        <div class="pin-hole" id="pin3"><span class="pin-tag">3</span></div>
+        <div class="pin-hole" id="pin2"><span class="pin-tag">2</span></div>
+      </div>
+
+      <!-- Power Pins (Bottom Left) -->
+      <div class="header-row power-header">
+        <div class="pin-hole" id="pin5V"><span class="pin-tag">5V</span></div>
+        <div class="pin-hole" id="pinGND_Btm"><span class="pin-tag">GND</span></div>
+        <div class="pin-hole" id="pinGND_Btm2"><span class="pin-tag">GND</span></div>
+        <div class="pin-hole" id="pinVIN"><span class="pin-tag">VIN</span></div>
+      </div>
+    </div>
+
+    <!-- 4. Relay Module 8-CH (Active LOW) -->
+    <div class="module-box" id="boardRelay">
+      <div class="module-label" style="background:#172554; color:#bfdbfe; width:100%;">
+        <span>โมดูลรีเลย์ 8 ช่อง (5V Active LOW Relay Module)</span>
+        <span>สวิตชิ่งตัดต่อไฟ 12V</span>
+      </div>
+
+      <!-- Green Screw Terminals (Top) -->
+      <div class="relay-screw-terminals">
+        <!-- CH1 -->
+        <div class="relay-terminal-group" title="CH1: ไฟเขียว (NO1 -> สายเขียว Tower Light)">
+          <div class="screw-slot"><span class="metal-screw" id="rNO1"></span><span>NO</span></div>
+          <div class="screw-slot"><span class="metal-screw" id="rCOM1"></span><span>COM</span></div>
+          <div class="screw-slot"><span class="metal-screw"></span><span>NC</span></div>
+        </div>
+        <!-- CH2 -->
+        <div class="relay-terminal-group" title="CH2: ไฟเหลือง (NO2 -> สายเหลือง Tower Light)">
+          <div class="screw-slot"><span class="metal-screw" id="rNO2"></span><span>NO</span></div>
+          <div class="screw-slot"><span class="metal-screw" id="rCOM2"></span><span>COM</span></div>
+          <div class="screw-slot"><span class="metal-screw"></span><span>NC</span></div>
+        </div>
+        <!-- CH3 -->
+        <div class="relay-terminal-group" title="CH3: ไฟแดง (NO3 -> สายแดง Tower Light)">
+          <div class="screw-slot"><span class="metal-screw" id="rNO3"></span><span>NO</span></div>
+          <div class="screw-slot"><span class="metal-screw" id="rCOM3"></span><span>COM</span></div>
+          <div class="screw-slot"><span class="metal-screw"></span><span>NC</span></div>
+        </div>
+        <!-- CH4 -->
+        <div class="relay-terminal-group" title="CH4: เสียง Buzzer (NO4 -> สายบัสเซอร์)">
+          <div class="screw-slot"><span class="metal-screw" id="rNO4"></span><span>NO</span></div>
+          <div class="screw-slot"><span class="metal-screw" id="rCOM4"></span><span>COM</span></div>
+          <div class="screw-slot"><span class="metal-screw"></span><span>NC</span></div>
+        </div>
+        <!-- CH5 -->
+        <div class="relay-terminal-group" title="CH5: หลอดไฟหน้าตู้สีเขียว">
+          <div class="screw-slot"><span class="metal-screw" id="rNO5"></span><span>NO</span></div>
+          <div class="screw-slot"><span class="metal-screw" id="rCOM5"></span><span>COM</span></div>
+          <div class="screw-slot"><span class="metal-screw"></span><span>NC</span></div>
+        </div>
+        <!-- CH6 -->
+        <div class="relay-terminal-group" title="CH6: หลอดไฟหน้าตู้สีแดง">
+          <div class="screw-slot"><span class="metal-screw" id="rNO6"></span><span>NO</span></div>
+          <div class="screw-slot"><span class="metal-screw" id="rCOM6"></span><span>COM</span></div>
+          <div class="screw-slot"><span class="metal-screw"></span><span>NC</span></div>
+        </div>
+      </div>
+
+      <!-- Blue Relay Cubes -->
+      <div class="relay-cubes-row">
+        <div class="relay-cube" id="cubeRelay1">CH1<br><small>ไฟเขียว</small></div>
+        <div class="relay-cube" id="cubeRelay2">CH2<br><small>ไฟเหลือง</small></div>
+        <div class="relay-cube" id="cubeRelay3">CH3<br><small>ไฟแดง</small></div>
+        <div class="relay-cube" id="cubeRelay4">CH4<br><small>Buzzer</small></div>
+        <div class="relay-cube" id="cubeRelay5">CH5<br><small>Pilot G</small></div>
+        <div class="relay-cube" id="cubeRelay6">CH6<br><small>Pilot R</small></div>
+      </div>
+
+      <!-- Pin Header to Arduino (Bottom Right) -->
+      <div class="relay-pins-control">
+        <div class="pin-hole" id="rGND"><span class="pin-tag">GND</span></div>
+        <div class="pin-hole" id="rIN1"><span class="pin-tag">IN1</span></div>
+        <div class="pin-hole" id="rIN2"><span class="pin-tag">IN2</span></div>
+        <div class="pin-hole" id="rIN3"><span class="pin-tag">IN3</span></div>
+        <div class="pin-hole" id="rIN4"><span class="pin-tag">IN4</span></div>
+        <div class="pin-hole" id="rIN5"><span class="pin-tag">IN5</span></div>
+        <div class="pin-hole" id="rIN6"><span class="pin-tag">IN6</span></div>
+        <div class="pin-hole" id="rVCC"><span class="pin-tag">VCC</span></div>
+      </div>
+    </div>
+
+    <!-- 5. Tower Light XH50-3T/W-J -->
+    <div class="module-box" id="boardTowerLight">
+      <div class="module-label" style="width:100%;">
+        <span>Tower Light XH50</span>
+      </div>
+
+      <div class="tower-lens lens-red" id="tlLampRed"></div>
+      <div class="tower-lens lens-yellow" id="tlLampYellow"></div>
+      <div class="tower-lens lens-green" id="tlLampGreen"></div>
+      <div class="lens-buzzer" id="tlLampBuzzer">BUZZER 🔊</div>
+      <div class="tower-pole"></div>
+      <div class="tower-base">ฐานยึด XH50-3T</div>
+
+      <!-- Output Wire Terminals Under Base -->
+      <div class="tower-cable-group">
+        <div class="cable-dot" id="wRed" style="background:var(--red);" title="สายสีแดง (Red)"></div>
+        <div class="cable-dot" id="wYellow" style="background:var(--yellow);" title="สายสีเหลือง (Yellow)"></div>
+        <div class="cable-dot" id="wGreen" style="background:var(--green);" title="สายสีเขียว (Green)"></div>
+        <div class="cable-dot" id="wBuzzer" style="background:var(--purple);" title="สายบัสเซอร์ (Purple/Orange)"></div>
+        <div class="cable-dot" id="wCom" style="background:#94a3b8;" title="สายกราว Common (Gray/Black)"></div>
+      </div>
+    </div>
+
+    <!-- 6. Pilot Lamp Green 22mm -->
+    <div class="module-box pilot-lamp-module" id="boxPilotGreen">
+      <div class="module-label" style="width:100%;">
+        <span>Green Pilot 12V</span>
+      </div>
+      <div class="pilot-lens p-green" id="lampGreen"></div>
+      <div class="lamp-terminals">
+        <div class="lamp-screw" style="color:var(--green);">
+          <div class="metal-screw" id="pGreen_X1"></div>
+          <span>X1(+)</span>
+        </div>
+        <div class="lamp-screw" style="color:var(--blue);">
+          <div class="metal-screw" id="pGreen_X2"></div>
+          <span>X2(-)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7. Pilot Lamp Red 22mm -->
+    <div class="module-box pilot-lamp-module" id="boxPilotRed">
+      <div class="module-label" style="width:100%;">
+        <span>Red Pilot 12V</span>
+      </div>
+      <div class="pilot-lens p-red" id="lampRed"></div>
+      <div class="lamp-terminals">
+        <div class="lamp-screw" style="color:var(--red);">
+          <div class="metal-screw" id="pRed_X1"></div>
+          <span>X1(+)</span>
+        </div>
+        <div class="lamp-screw" style="color:var(--blue);">
+          <div class="metal-screw" id="pRed_X2"></div>
+          <span>X2(-)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Color Legend -->
+    <div class="pin-legend">
+      <div class="legend-item"><div class="legend-color" style="background:#dc2626;"></div><span>สายไฟบวก +12V</span></div>
+      <div class="legend-item"><div class="legend-color" style="background:#3b82f6;"></div><span>สายไฟลบ -12V (COM/GND)</span></div>
+      <div class="legend-item"><div class="legend-color" style="background:#22c55e;"></div><span>สัญญาณไฟเขียว (PASS)</span></div>
+      <div class="legend-item"><div class="legend-color" style="background:#eab308;"></div><span>สัญญาณไฟเหลือง (CHECK)</span></div>
+      <div class="legend-item"><div class="legend-color" style="background:#ef4444;"></div><span>สัญญาณไฟแดง (FAIL)</span></div>
+      <div class="legend-item"><div class="legend-color" style="background:#a855f7;"></div><span>สายเสียงบัสเซอร์</span></div>
+      <div class="legend-item"><div class="legend-color" style="background:#000000; border:1px solid #fff;"></div><span>GND ควบคุม Arduino 5V</span></div>
+    </div>
+
+  </div>
+
+  <script>
+    let mode = 'auto'; // 'auto', 'lock', 'manual'
+    let aiVerdict = 'pass'; // 'pass', 'checking', 'fail'
+    let isWireVisible = true;
+
+    // Switch Rotation Positions (-45deg = Auto, 0deg = Lock, +45deg = Manual)
+    const POS_ANGLES = { 'auto': -45, 'lock': 0, 'manual': 45 };
+
+    function cycleSwitchMode() {
+      if (mode === 'auto') mode = 'lock';
+      else if (mode === 'lock') mode = 'manual';
+      else mode = 'auto';
+
+      document.getElementById('knobPointer').style.transform = `rotate(${POS_ANGLES[mode]}deg)`;
+      const txt = document.getElementById('txtSwitchMode');
+      if (mode === 'auto') {
+        txt.innerText = 'โหมด: AUTO (AI ตัดสิน)';
+        txt.style.color = 'var(--accent)';
+      } else if (mode === 'lock') {
+        txt.innerText = 'โหมด: LOCK (ปิดจุดตรวจ)';
+        txt.style.color = 'var(--red)';
+      } else {
+        txt.innerText = 'โหมด: MANUAL (เปิดค้าง)';
+        txt.style.color = 'var(--green)';
+      }
+      refreshHardwareOutputs();
+    }
+
+    function setSimState(verdict) {
+      aiVerdict = verdict;
+      document.getElementById('btnPass').classList.toggle('active-pass', verdict === 'pass');
+      document.getElementById('btnChecking').classList.toggle('active-checking', verdict === 'checking');
+      document.getElementById('btnFail').classList.toggle('active-fail', verdict === 'fail');
+      refreshHardwareOutputs();
+    }
+
+    function refreshHardwareOutputs() {
+      const red = document.getElementById('tlLampRed');
+      const yel = document.getElementById('tlLampYellow');
+      const grn = document.getElementById('tlLampGreen');
+      const buz = document.getElementById('tlLampBuzzer');
+      const pG = document.getElementById('lampGreen');
+      const pR = document.getElementById('lampRed');
+
+      // Reset all lamps
+      red.classList.remove('glow');
+      yel.classList.remove('glow');
+      grn.classList.remove('glow');
+      buz.classList.remove('glow');
+      pG.classList.remove('glow');
+      pR.classList.remove('glow');
+
+      if (mode === 'manual') {
+        // Bypass manual: Green On always
+        grn.classList.add('glow');
+        pG.classList.add('glow');
+      } else if (mode === 'lock') {
+        // Locked: Red On
+        red.classList.add('glow');
+        pR.classList.add('glow');
+      } else {
+        // AUTO Mode based on AI verdict
+        if (aiVerdict === 'pass') {
+          grn.classList.add('glow');
+          pG.classList.add('glow');
+        } else if (aiVerdict === 'fail') {
+          red.classList.add('glow');
+          buz.classList.add('glow');
+          pR.classList.add('glow');
+        } else { // checking / standby
+          yel.classList.add('glow');
+          pG.classList.add('glow');
+        }
+      }
+    }
+
+    // Coordinates Calculation for SVG Wires
+    function getCenter(id) {
+      const el = document.getElementById(id);
+      if (!el) return { x: 0, y: 0 };
+      const r = el.getBoundingClientRect();
+      const pr = document.getElementById('canvas').getBoundingClientRect();
+      return {
+        x: r.left - pr.left + r.width / 2,
+        y: r.top - pr.top + r.height / 2
+      };
+    }
+
+    function createWire(p1, p2, color, strokeWidth = 3, curvature = 0.5) {
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const cx1 = p1.x + dx * 0.2;
+      const cy1 = p1.y + dy * 0.8;
+      const cx2 = p1.x + dx * 0.8;
+      const cy2 = p1.y + dy * 0.2;
+      return `<path class="wire" d="M ${p1.x} ${p1.y} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${p2.x} ${p2.y}" stroke="${color}" stroke-width="${strokeWidth}" />`;
+    }
+
+    function renderWiring() {
+      if (!isWireVisible) {
+        document.getElementById('wiresSvg').innerHTML = '';
+        return;
+      }
+
+      let d = '';
+
+      // 1. Arduino to Relay Logic Control
+      d += createWire(getCenter('pin5V'), getCenter('rVCC'), '#ef4444', 2.5); // 5V
+      d += createWire(getCenter('pinGND_Btm'), getCenter('rGND'), '#000000', 2.5); // GND
+      d += createWire(getCenter('pin4'), getCenter('rIN1'), '#22c55e', 2.5); // Pin 4 -> IN1 (ไฟเขียว)
+      d += createWire(getCenter('pin5'), getCenter('rIN2'), '#eab308', 2.5); // Pin 5 -> IN2 (ไฟเหลือง)
+      d += createWire(getCenter('pin6'), getCenter('rIN3'), '#ef4444', 2.5); // Pin 6 -> IN3 (ไฟแดง)
+      d += createWire(getCenter('pin7'), getCenter('rIN4'), '#a855f7', 2.5); // Pin 7 -> IN4 (Buzzer)
+      d += createWire(getCenter('pin8'), getCenter('rIN5'), '#10b981', 2.5); // Pin 8 -> IN5 (Pilot Green)
+      d += createWire(getCenter('pin9'), getCenter('rIN6'), '#f43f5e', 2.5); // Pin 9 -> IN6 (Pilot Red)
+
+      // 2. Rotary Selector Switch Wires
+      d += createWire(getCenter('pin2'), getCenter('termSw1_4'), '#38bdf8', 2.5); // Pin 2 -> Auto
+      d += createWire(getCenter('pin3'), getCenter('termSw2_4'), '#a78bfa', 2.5); // Pin 3 -> Manual
+      d += createWire(getCenter('pinGND_Top'), getCenter('termSw1_3'), '#000000', 2.5); // GND -> Sw COM
+      d += createWire(getCenter('termSw1_3'), getCenter('termSw2_3'), '#000000', 2); // Bridge COM
+
+      // 3. Power Supply 12V(+) to Relay COM Bridge
+      d += createWire(getCenter('term12V_Pos'), getCenter('rCOM1'), '#dc2626', 4);
+      d += createWire(getCenter('rCOM1'), getCenter('rCOM2'), '#dc2626', 3.5);
+      d += createWire(getCenter('rCOM2'), getCenter('rCOM3'), '#dc2626', 3.5);
+      d += createWire(getCenter('rCOM3'), getCenter('rCOM4'), '#dc2626', 3.5);
+      d += createWire(getCenter('rCOM4'), getCenter('rCOM5'), '#dc2626', 3.5);
+      d += createWire(getCenter('rCOM5'), getCenter('rCOM6'), '#dc2626', 3.5);
+
+      // 4. Relay NO Outputs to Field Devices
+      d += createWire(getCenter('rNO1'), getCenter('wGreen'), '#22c55e', 3);
+      d += createWire(getCenter('rNO2'), getCenter('wYellow'), '#eab308', 3);
+      d += createWire(getCenter('rNO3'), getCenter('wRed'), '#ef4444', 3);
+      d += createWire(getCenter('rNO4'), getCenter('wBuzzer'), '#a855f7', 3);
+      d += createWire(getCenter('rNO5'), getCenter('pGreen_X1'), '#10b981', 3);
+      d += createWire(getCenter('rNO6'), getCenter('pRed_X1'), '#f43f5e', 3);
+
+      // 5. Common -12V (GND) Return to Power Supply
+      d += createWire(getCenter('wCom'), getCenter('term12V_Neg'), '#3b82f6', 3.5);
+      d += createWire(getCenter('pGreen_X2'), getCenter('term12V_Neg'), '#3b82f6', 3);
+      d += createWire(getCenter('pRed_X2'), getCenter('term12V_Neg'), '#3b82f6', 3);
+
+      document.getElementById('wiresSvg').innerHTML = d;
+    }
+
+    function toggleWires() {
+      isWireVisible = !isWireVisible;
+      document.getElementById('btnWires').style.opacity = isWireVisible ? '1' : '0.5';
+      renderWiring();
+    }
+
+    window.addEventListener('load', () => {
+      refreshHardwareOutputs();
+      setTimeout(renderWiring, 250);
+    });
+    window.addEventListener('resize', renderWiring);
+  </script>
+</body>
+</html>
