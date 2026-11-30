@@ -22,6 +22,8 @@ from discord_notifier import DiscordNotifier
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'N/A'
+app.config['TEMPLATES_AUTO_RELOAD'] = True
+app.jinja_env.auto_reload = True
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 
 model = None
@@ -671,6 +673,12 @@ def settings():
 def kiosk_page():
     """Pass/fail checkpoint screen"""
     return render_template('kiosk.html')
+
+@app.route('/kiosk_preview')
+def kiosk_preview_page():
+    """Redirect to the updated production kiosk page"""
+    from flask import redirect
+    return redirect('/kiosk')
 
 @app.route('/api/kiosk_state')
 def kiosk_state_api():
