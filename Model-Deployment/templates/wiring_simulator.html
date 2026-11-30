@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>คู่มือต่อสายไฟตู้ควบคุม PPE Kiosk (Step-by-Step Interactive Wiring Guide)</title>
+  <title>คู่มือต่อสายไฟตู้ควบคุม PPE Kiosk ด้วย Breadboard (Interactive Wiring Guide)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -129,7 +129,7 @@
     }
     .step-tabs {
       display: flex;
-      gap: 6px;
+      gap: 5px;
       background: #131b2e;
       padding: 4px;
       border-radius: 8px;
@@ -137,9 +137,9 @@
     }
     .step-tab {
       flex: 1;
-      padding: 7px 4px;
+      padding: 7px 3px;
       text-align: center;
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       font-weight: 700;
       color: #94a3b8;
       border-radius: 6px;
@@ -238,8 +238,8 @@
     .canvas-container {
       position: relative;
       flex: 1;
-      min-width: 1320px;
-      min-height: 870px;
+      min-width: 1360px;
+      min-height: 900px;
       background: 
         radial-gradient(circle at 50% 50%, rgba(30, 41, 59, 0.4) 0%, transparent 80%),
         linear-gradient(to right, #131b2e 1px, transparent 1px),
@@ -314,17 +314,17 @@
 
     /* 1. Arduino UNO R3 */
     #boardArduino {
-      top: 440px;
+      top: 520px;
       left: 30px;
-      width: 370px;
+      width: 360px;
       height: 270px;
-      background: #00878F; /* Authentic Arduino Teal */
+      background: #00878F;
       border: 3px solid #005F66;
     }
     .uno-pcb-label {
       position: absolute;
       top: 50px;
-      left: 120px;
+      left: 110px;
       font-family: 'JetBrains Mono', monospace;
       font-size: 1.05rem;
       font-weight: 800;
@@ -334,7 +334,7 @@
     .uno-chip-dip28 {
       position: absolute;
       top: 145px;
-      left: 135px;
+      left: 125px;
       width: 130px;
       height: 32px;
       background: #111827;
@@ -370,7 +370,6 @@
       border-radius: 6px;
     }
 
-    /* Female Pin Headers */
     .header-row {
       position: absolute;
       background: #111827;
@@ -419,25 +418,99 @@
     .digital-header .pin-tag { bottom: -18px; }
     .power-header .pin-tag { top: -16px; }
 
-    /* 2. Relay Module 8-Channel */
+    /* 2. Breadboard (MB-102 White Breadboard with Power Rails) */
+    #boardBreadboard {
+      top: 270px;
+      left: 420px;
+      width: 540px;
+      height: 190px;
+      background: #f8fafc; /* Crisp Clean White Breadboard */
+      border: 3px solid #cbd5e1;
+      box-shadow: 0 15px 30px rgba(0,0,0,0.5);
+    }
+    .bb-rail {
+      display: flex;
+      align-items: center;
+      padding: 6px 15px;
+      gap: 10px;
+      position: relative;
+    }
+    .bb-rail-plus {
+      background: rgba(239, 68, 68, 0.08);
+      border-bottom: 2px solid #ef4444; /* Red Positive Line */
+    }
+    .bb-rail-minus {
+      background: rgba(59, 130, 246, 0.08);
+      border-bottom: 2px solid #3b82f6; /* Blue Negative Line */
+    }
+    .bb-rail-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 800;
+      width: 130px;
+      flex-shrink: 0;
+    }
+    .bb-holes-group {
+      display: flex;
+      gap: 12px;
+      flex: 1;
+    }
+    .bb-tie-point {
+      width: 22px;
+      height: 22px;
+      background: #e2e8f0;
+      border: 1px solid #94a3b8;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: crosshair;
+      position: relative;
+    }
+    .bb-tie-point::after {
+      content: '';
+      width: 8px;
+      height: 8px;
+      background: #0f172a;
+      border-radius: 2px;
+    }
+    .bb-tie-point:hover::after {
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+    }
+    .bb-center-divider {
+      height: 10px;
+      background: #e2e8f0;
+      border-top: 1px solid #cbd5e1;
+      border-bottom: 1px solid #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.6rem;
+      font-weight: 700;
+      color: #94a3b8;
+      letter-spacing: 2px;
+    }
+
+    /* 3. Relay Module 8-Channel */
     #boardRelay {
-      top: 420px;
-      left: 450px;
-      width: 480px;
+      top: 500px;
+      left: 420px;
+      width: 540px;
       height: 310px;
-      background: #1e3a8a; /* Deep Blue PCB */
+      background: #1e3a8a;
       border: 3px solid #172554;
     }
     .relay-screw-terminals {
       position: absolute;
       top: 14px;
-      left: 15px;
+      left: 18px;
       display: flex;
-      gap: 10px;
+      gap: 14px;
     }
     .relay-terminal-group {
       width: 48px;
-      background: #15803d; /* Industrial Green Terminal Block */
+      background: #15803d;
       border: 2px solid #14532d;
       border-radius: 4px;
       padding: 3px 2px;
@@ -470,9 +543,9 @@
     .relay-cubes-row {
       position: absolute;
       top: 110px;
-      left: 15px;
+      left: 18px;
       display: flex;
-      gap: 10px;
+      gap: 14px;
     }
     .relay-cube {
       width: 48px;
@@ -494,7 +567,7 @@
     .relay-pins-control {
       position: absolute;
       bottom: 15px;
-      right: 20px;
+      right: 25px;
       background: #111827;
       padding: 4px 8px;
       border-radius: 4px;
@@ -502,9 +575,9 @@
       gap: 7px;
     }
 
-    /* 3. Tower Light XH50-3T/W-J */
+    /* 4. Tower Light XH50-3T/W-J */
     #boardTowerLight {
-      top: 60px;
+      top: 50px;
       left: 1040px;
       width: 170px;
       height: 480px;
@@ -592,7 +665,7 @@
       border: 2px solid #fff;
     }
 
-    /* 4. Pilot Lamps 22mm */
+    /* 5. Pilot Lamps 22mm */
     .pilot-lamp-module {
       width: 130px;
       height: 170px;
@@ -640,20 +713,20 @@
       font-weight: 700;
     }
 
-    /* 5. Rotary Selector Switch */
+    /* 6. Rotary Selector Switch */
     #boxSwitch {
-      top: 60px;
-      left: 40px;
+      top: 50px;
+      left: 30px;
       width: 270px;
-      height: 250px;
+      height: 240px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 12px;
+      padding: 10px;
     }
     .knob-bezel {
-      width: 90px;
-      height: 90px;
+      width: 85px;
+      height: 85px;
       background: #1e293b;
       border: 4px solid #334155;
       border-radius: 50%;
@@ -662,10 +735,10 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      margin-top: 12px;
+      margin-top: 10px;
     }
     .knob-handle {
-      width: 68px;
+      width: 65px;
       height: 24px;
       background: #0f172a;
       border: 2px solid #64748b;
@@ -684,16 +757,16 @@
     }
     .sw-label-pos {
       position: absolute;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 700;
       color: #94a3b8;
     }
-    .lbl-auto { top: 8px; left: -18px; }
-    .lbl-lock { top: -22px; left: 30px; }
-    .lbl-manual { top: 8px; right: -28px; }
+    .lbl-auto { top: 8px; left: -16px; }
+    .lbl-lock { top: -20px; left: 28px; }
+    .lbl-manual { top: 8px; right: -26px; }
 
     .switch-contact-blocks {
-      margin-top: 20px;
+      margin-top: 15px;
       width: 100%;
       display: flex;
       justify-content: space-around;
@@ -702,32 +775,33 @@
       background: #15803d;
       border: 2px solid #14532d;
       border-radius: 4px;
-      padding: 5px 8px;
+      padding: 4px 6px;
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.65rem;
       font-weight: 700;
       color: #fff;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 4px;
     }
 
-    /* 6. Power Supply 12V */
+    /* 7. Power Supply 12V */
     #boxPowerSupply {
-      top: 60px;
+      top: 50px;
       left: 420px;
-      width: 360px;
-      height: 160px;
+      width: 540px;
+      height: 180px;
       padding: 12px;
     }
     .ps-terminals-row {
       display: flex;
-      gap: 15px;
+      gap: 20px;
       margin-top: 25px;
       background: #090d16;
-      padding: 8px 14px;
+      padding: 10px 18px;
       border-radius: 8px;
       border: 1px solid #334155;
+      justify-content: center;
     }
     .ps-terminal-screw {
       display: flex;
@@ -745,8 +819,8 @@
   <!-- Top Simulator Bar -->
   <header>
     <div class="header-left">
-      <span class="header-badge">PIN-BY-PIN GUIDE</span>
-      <h1 class="header-title">คู่มือและผังต่อสายไฟตู้ควบคุม PPE Kiosk (คลิกดูทีละเส้นได้)</h1>
+      <span class="header-badge">BREADBOARD POWER BUS</span>
+      <h1 class="header-title">คู่มือต่อสายไฟตู้ควบคุม PPE Kiosk (ใช้ Breadboard รวมไฟบวก/ลบ ต่อง่ายมาก ไม่ต้องตัดสายจั๊มป์)</h1>
     </div>
 
     <!-- Live Simulation Control Buttons -->
@@ -768,13 +842,13 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="9 18 15 12 9 6"></polyline>
         </svg>
-        <span>ขั้นตอนการต่อสายไฟ (เลือกดูทีละชุด)</span>
+        <span>ขั้นตอนการต่อสายไฟ (คลิกดูทีละชุด)</span>
       </div>
 
       <!-- Step Filter Tabs -->
       <div class="step-tabs">
         <div class="step-tab active" id="tabAll" onclick="filterStep('all')">ทั้งหมด</div>
-        <div class="step-tab" id="tabStep1" onclick="filterStep('step1')">1. ไฟ 12V</div>
+        <div class="step-tab" id="tabStep1" onclick="filterStep('step1')">1. ไฟเข้าบอร์ด</div>
         <div class="step-tab" id="tabStep2" onclick="filterStep('step2')">2. คุมรีเลย์</div>
         <div class="step-tab" id="tabStep3" onclick="filterStep('step3')">3. ไฟ/เสียง</div>
         <div class="step-tab" id="tabStep4" onclick="filterStep('step4')">4. สวิตช์</div>
@@ -782,9 +856,9 @@
 
       <!-- Instructions Description Card -->
       <div class="instructions-card" id="stepDescCard">
-        <h3 id="stepCardTitle">รายการสายไฟทั้งหมด (19 จุดเชื่อมต่อ)</h3>
+        <h3 id="stepCardTitle">มี Breadboard ต่อง่ายขึ้นเยอะมาก!</h3>
         <p id="stepCardText">
-          ชี้เมาส์หรือคลิกที่สายแต่ละเส้นในรายการด้านล่าง เพื่อให้ระบบ **กะพริบขยายใหญ่เฉพาะรูหัวท้าย** ที่ต้องนำสายไฟไปเสียบ
+          คุณสามารถใช้รางสีแดง (+) และรางสีน้ำเงิน (-) บน Breadboard เป็น **จุดแจกไฟกลาง (Power Distribution Bus)** ไม่ต้องปอกสายไฟสั้นๆ มาจั๊มป์สะพานไฟข้ามช่องให้ยุ่งยากอีกต่อไป!
         </p>
       </div>
 
@@ -803,7 +877,7 @@
       <!-- 1. Rotary Selector Switch (XB2-ED33) -->
       <div class="module-box" id="boxSwitch">
         <div class="module-label" style="width:100%;">
-          <span>สวิตช์หมุน 3 ทาง (XB2-ED33)</span>
+          <span>สวิตช์หมุน 3 ทาง</span>
           <span id="txtSwitchMode" style="color:var(--accent);">โหมด: AUTO</span>
         </div>
 
@@ -835,28 +909,63 @@
       <!-- 2. Power Supply 12V DC -->
       <div class="module-box" id="boxPowerSupply">
         <div class="module-label" style="width:100%;">
-          <span>แหล่งจ่ายไฟ 12V DC (Power Supply)</span>
-          <span style="color:var(--green);">12V 5A OK</span>
+          <span>แหล่งจ่ายไฟ 12V DC Adapter (Power Supply)</span>
+          <span style="color:var(--green);">12V 5A DC OK</span>
         </div>
-        <p style="font-size:0.75rem; color:#94a3b8; margin-top:8px;">
-          ขั้วบวกต่อเข้า COM รีเลย์ | ขั้วลบต่อลงสายกราวของหลอดทุกดวง
+        <p style="font-size:0.75rem; color:#94a3b8; margin-top:8px; text-align:center;">
+          เสียบสายไฟ (+) และ (-) มาปักลงรางแถวบนสุดและล่างสุดของ Breadboard ได้โดยตรง
         </p>
         <div class="ps-terminals-row">
           <div class="ps-terminal-screw" style="color:var(--red);">
             <div class="metal-screw pin-target" id="term12V_Pos"></div>
-            <span>+12V (V+)</span>
+            <span>+12V (ขั้วบวก)</span>
           </div>
           <div class="ps-terminal-screw" style="color:var(--blue);">
             <div class="metal-screw pin-target" id="term12V_Neg"></div>
-            <span>-12V (COM/GND)</span>
+            <span>-12V (ขั้วลบ / GND)</span>
           </div>
         </div>
       </div>
 
-      <!-- 3. Arduino UNO R3 (Exact Teal PCB) -->
+      <!-- 3. Breadboard MB-102 (Distribution Bus) -->
+      <div class="module-box" id="boardBreadboard">
+        <div class="module-label" style="background:#e2e8f0; color:#1e293b; width:100%;">
+          <span style="font-weight:800; color:#0f172a;">บอร์ดทดลอง BREADBOARD (รางแจกจ่ายไฟ +12V และ -12V)</span>
+          <span style="color:#64748b;">รางยาวเชื่อมถึงกันทั้งแถว</span>
+        </div>
+
+        <!-- Upper Rail: +12V Distribution Bus (Red Line) -->
+        <div class="bb-rail bb-rail-plus">
+          <span class="bb-rail-label" style="color:#ef4444;">[+] รางบวก +12V :</span>
+          <div class="bb-holes-group">
+            <div class="bb-tie-point pin-target" id="bb_pwr_in" title="รูรับไฟบวก +12V จาก Power Supply"></div>
+            <div class="bb-tie-point pin-target" id="bb_c1" title="จ่ายไฟเข้า COM 1 (Relay)"></div>
+            <div class="bb-tie-point pin-target" id="bb_c2" title="จ่ายไฟเข้า COM 2 (Relay)"></div>
+            <div class="bb-tie-point pin-target" id="bb_c3" title="จ่ายไฟเข้า COM 3 (Relay)"></div>
+            <div class="bb-tie-point pin-target" id="bb_c4" title="จ่ายไฟเข้า COM 4 (Relay)"></div>
+            <div class="bb-tie-point pin-target" id="bb_c5" title="จ่ายไฟเข้า COM 5 (Relay)"></div>
+            <div class="bb-tie-point pin-target" id="bb_c6" title="จ่ายไฟเข้า COM 6 (Relay)"></div>
+          </div>
+        </div>
+
+        <div class="bb-center-divider">CENTER GROOVE (TIE POINTS)</div>
+
+        <!-- Lower Rail: -12V Ground Bus (Blue Line) -->
+        <div class="bb-rail bb-rail-minus">
+          <span class="bb-rail-label" style="color:#3b82f6;">[-] รางลบ -12V (GND) :</span>
+          <div class="bb-holes-group">
+            <div class="bb-tie-point pin-target" id="bb_gnd_in" title="รูรับไฟลบ -12V จาก Power Supply"></div>
+            <div class="bb-tie-point pin-target" id="bb_g_tl" title="รับสาย Common (เทา/ดำ) จาก Tower Light"></div>
+            <div class="bb-tie-point pin-target" id="bb_g_pg" title="รับสายลบ X2 จาก Green Pilot"></div>
+            <div class="bb-tie-point pin-target" id="bb_g_pr" title="รับสายลบ X2 จาก Red Pilot"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Arduino UNO R3 (Exact Teal PCB) -->
       <div class="module-box" id="boardArduino">
         <div class="module-label" style="background:#005F66; color:#e0f2fe; width:100%;">
-          <span>บอร์ดควบคุม Arduino UNO R3</span>
+          <span>Arduino UNO R3</span>
           <span>USB TO PC</span>
         </div>
         
@@ -891,10 +1000,10 @@
         </div>
       </div>
 
-      <!-- 4. Relay Module 8-CH (Active LOW) -->
+      <!-- 5. Relay Module 8-CH (Active LOW) -->
       <div class="module-box" id="boardRelay">
         <div class="module-label" style="background:#172554; color:#bfdbfe; width:100%;">
-          <span>โมดูลรีเลย์ 8 ช่อง (5V Active LOW Relay)</span>
+          <span>โมดูลรีเลย์ 8 ช่อง (Relay Module)</span>
           <span>สวิตชิ่งตัดต่อไฟ 12V</span>
         </div>
 
@@ -961,7 +1070,7 @@
         </div>
       </div>
 
-      <!-- 5. Tower Light XH50-3T/W-J -->
+      <!-- 6. Tower Light XH50-3T/W-J -->
       <div class="module-box" id="boardTowerLight">
         <div class="module-label" style="width:100%;">
           <span>Tower Light XH50</span>
@@ -972,7 +1081,7 @@
         <div class="tower-lens lens-green" id="tlLampGreen"></div>
         <div class="lens-buzzer" id="tlLampBuzzer">BUZZER 🔊</div>
         <div class="tower-pole"></div>
-        <div class="tower-base">ฐานยึด XH50</div>
+        <div class="tower-base">ฐานยึด XH50-3T</div>
 
         <!-- Output Wire Terminals Under Base -->
         <div class="tower-cable-group">
@@ -984,7 +1093,7 @@
         </div>
       </div>
 
-      <!-- 6. Pilot Lamp Green 22mm -->
+      <!-- 7. Pilot Lamp Green 22mm -->
       <div class="module-box pilot-lamp-module" id="boxPilotGreen">
         <div class="module-label" style="width:100%;">
           <span>Green Pilot 12V</span>
@@ -1002,7 +1111,7 @@
         </div>
       </div>
 
-      <!-- 7. Pilot Lamp Red 22mm -->
+      <!-- 8. Pilot Lamp Red 22mm -->
       <div class="module-box pilot-lamp-module" id="boxPilotRed">
         <div class="module-label" style="width:100%;">
           <span>Red Pilot 12V</span>
@@ -1024,18 +1133,22 @@
   </div>
 
   <script>
-    // Wire Definitions with source, target, color, group, and plain Thai instructions
+    // Wire Definitions utilizing Breadboard Bus
     const WIRES = [
-      // Group 1: 12V Power Bus (สะพานไฟ +12V และ กราวด์ร่วม -12V)
-      { id: 'w_pwr_main', from: 'term12V_Pos', to: 'rCOM1', color: '#dc2626', width: 4, group: 'step1', fromName: '+12V (Power Supply)', toName: 'COM 1 (Relay)', desc: 'สายเมนไฟบวก +12V เส้นแรกเข้าช่อง COM 1' },
-      { id: 'w_pwr_b1', from: 'rCOM1', to: 'rCOM2', color: '#dc2626', width: 3.5, group: 'step1', fromName: 'COM 1 (Relay)', toName: 'COM 2 (Relay)', desc: 'สะพานไฟจั๊มป์สั้นๆ พ่วง +12V ข้ามไป COM 2' },
-      { id: 'w_pwr_b2', from: 'rCOM2', to: 'rCOM3', color: '#dc2626', width: 3.5, group: 'step1', fromName: 'COM 2 (Relay)', toName: 'COM 3 (Relay)', desc: 'สะพานไฟจั๊มป์สั้นๆ พ่วง +12V ข้ามไป COM 3' },
-      { id: 'w_pwr_b3', from: 'rCOM3', to: 'rCOM4', color: '#dc2626', width: 3.5, group: 'step1', fromName: 'COM 3 (Relay)', toName: 'COM 4 (Relay)', desc: 'สะพานไฟจั๊มป์สั้นๆ พ่วง +12V ข้ามไป COM 4' },
-      { id: 'w_pwr_b4', from: 'rCOM4', to: 'rCOM5', color: '#dc2626', width: 3.5, group: 'step1', fromName: 'COM 4 (Relay)', toName: 'COM 5 (Relay)', desc: 'สะพานไฟจั๊มป์สั้นๆ พ่วง +12V ข้ามไป COM 5' },
-      { id: 'w_pwr_b5', from: 'rCOM5', to: 'rCOM6', color: '#dc2626', width: 3.5, group: 'step1', fromName: 'COM 5 (Relay)', toName: 'COM 6 (Relay)', desc: 'สะพานไฟจั๊มป์สั้นๆ พ่วง +12V ข้ามไป COM 6' },
-      { id: 'w_gnd_tl', from: 'wCom', to: 'term12V_Neg', color: '#3b82f6', width: 3.5, group: 'step1', fromName: 'สายเทา/ดำ (Tower Light)', toName: '-12V (Power Supply)', desc: 'สายกราว Common ของเสาไฟ เข้าขั้วลบ 12V' },
-      { id: 'w_gnd_pg', from: 'pGreen_X2', to: 'term12V_Neg', color: '#3b82f6', width: 3, group: 'step1', fromName: 'X2 (Green Pilot)', toName: '-12V (Power Supply)', desc: 'ขั้วลบหลอดไฟเขียว เข้าขั้วลบ 12V' },
-      { id: 'w_gnd_pr', from: 'pRed_X2', to: 'term12V_Neg', color: '#3b82f6', width: 3, group: 'step1', fromName: 'X2 (Red Pilot)', toName: '-12V (Power Supply)', desc: 'ขั้วลบหลอดไฟแดง เข้าขั้วลบ 12V' },
+      // Group 1: Power to Breadboard Bus & COM Distribution
+      { id: 'w_bb_pwr', from: 'term12V_Pos', to: 'bb_pwr_in', color: '#dc2626', width: 4, group: 'step1', fromName: '+12V (Power Supply)', toName: 'รางบวก [+] บน Breadboard', desc: 'จ่ายไฟบวก 12V เข้าหัวแถวรางบวกของ Breadboard' },
+      { id: 'w_bb_gnd', from: 'term12V_Neg', to: 'bb_gnd_in', color: '#3b82f6', width: 4, group: 'step1', fromName: '-12V (Power Supply)', toName: 'รางลบ [-] บน Breadboard', desc: 'จ่ายไฟลบ 12V เข้าหัวแถวรางลบของ Breadboard' },
+      
+      { id: 'w_com1', from: 'bb_c1', to: 'rCOM1', color: '#dc2626', width: 3, group: 'step1', fromName: 'ราง [+] Breadboard', toName: 'COM 1 (Relay)', desc: 'ดึงไฟ +12V จาก Breadboard เสียบเข้า COM 1' },
+      { id: 'w_com2', from: 'bb_c2', to: 'rCOM2', color: '#dc2626', width: 3, group: 'step1', fromName: 'ราง [+] Breadboard', toName: 'COM 2 (Relay)', desc: 'ดึงไฟ +12V จาก Breadboard เสียบเข้า COM 2' },
+      { id: 'w_com3', from: 'bb_c3', to: 'rCOM3', color: '#dc2626', width: 3, group: 'step1', fromName: 'ราง [+] Breadboard', toName: 'COM 3 (Relay)', desc: 'ดึงไฟ +12V จาก Breadboard เสียบเข้า COM 3' },
+      { id: 'w_com4', from: 'bb_c4', to: 'rCOM4', color: '#dc2626', width: 3, group: 'step1', fromName: 'ราง [+] Breadboard', toName: 'COM 4 (Relay)', desc: 'ดึงไฟ +12V จาก Breadboard เสียบเข้า COM 4' },
+      { id: 'w_com5', from: 'bb_c5', to: 'rCOM5', color: '#dc2626', width: 3, group: 'step1', fromName: 'ราง [+] Breadboard', toName: 'COM 5 (Relay)', desc: 'ดึงไฟ +12V จาก Breadboard เสียบเข้า COM 5' },
+      { id: 'w_com6', from: 'bb_c6', to: 'rCOM6', color: '#dc2626', width: 3, group: 'step1', fromName: 'ราง [+] Breadboard', toName: 'COM 6 (Relay)', desc: 'ดึงไฟ +12V จาก Breadboard เสียบเข้า COM 6' },
+
+      { id: 'w_gnd_tl', from: 'wCom', to: 'bb_g_tl', color: '#3b82f6', width: 3, group: 'step1', fromName: 'สายเทา/ดำ (Tower Light)', toName: 'รางลบ [-] บน Breadboard', desc: 'สายกราว Common เสาไฟ เสียบลงรางลบ Breadboard' },
+      { id: 'w_gnd_pg', from: 'pGreen_X2', to: 'bb_g_pg', color: '#3b82f6', width: 3, group: 'step1', fromName: 'X2 (Green Pilot)', toName: 'รางลบ [-] บน Breadboard', desc: 'ขั้วลบไฟเขียว เสียบลงรางลบ Breadboard' },
+      { id: 'w_gnd_pr', from: 'pRed_X2', to: 'bb_g_pr', color: '#3b82f6', width: 3, group: 'step1', fromName: 'X2 (Red Pilot)', toName: 'รางลบ [-] บน Breadboard', desc: 'ขั้วลบไฟแดง เสียบลงรางลบ Breadboard' },
 
       // Group 2: Logic Control (Arduino -> Relay Module)
       { id: 'w_ard_5v', from: 'pin5V', to: 'rVCC', color: '#ef4444', width: 2.5, group: 'step2', fromName: '5V (Arduino)', toName: 'VCC (Relay Board)', desc: 'สายไฟเลี้ยงบอร์ดรีเลย์ 5V' },
@@ -1065,7 +1178,6 @@
     let currentGroupFilter = 'all';
     let focusedWireId = null;
 
-    // Simulation states
     let mode = 'auto';
     let aiVerdict = 'pass';
     const POS_ANGLES = { 'auto': -45, 'lock': 0, 'manual': 45 };
@@ -1137,12 +1249,12 @@
     // Step Filtering
     const STEP_DESCS = {
       'all': {
-        title: 'รายการสายไฟทั้งหมด (ทุกขั้นตอน)',
-        text: 'แสดงสายไฟทั้งหมด 19 เส้น คลิกเลือกชุดขั้นตอนด้านบนเพื่อดูทีละส่วนแบบไม่รกตา'
+        title: 'รายการสายไฟทั้งหมด (ผ่าน Breadboard)',
+        text: 'สายไฟทั้งหมด 23 เส้น โดยใช้ Breadboard เป็นสะพานแจกจ่ายไฟ +12V และ -12V'
       },
       'step1': {
-        title: 'ขั้นตอนที่ 1: ระบบจ่ายไฟ 12V DC',
-        text: 'ลากสายบวก (+12V) เข้า COM 1 แล้วตัดสายไฟสั้นๆ จั๊มป์ข้าม COM 1 -> 2 -> 3 -> 4 -> 5 -> 6 และรวมสายกราวด์ (-12V) เข้าด้วยกัน'
+        title: 'ขั้นตอนที่ 1: จ่ายไฟเข้า Breadboard และกระจายเข้า COM รีเลย์',
+        text: '1. ต่อไฟ +12V และ -12V จาก Power Supply มาปักหัวแถวราง Breadboard<br>2. ลากสายจากรางบวก (+) ไปเสียบเข้าช่อง COM 1 ถึง COM 6 ของรีเลย์<br>3. ลากสายกราวของ Tower Light และ Pilot Lamp มาปักลงรางลบ (-)'
       },
       'step2': {
         title: 'ขั้นตอนที่ 2: สายสัญญาณควบคุมรีเลย์ (5V)',
@@ -1162,15 +1274,13 @@
       currentGroupFilter = groupKey;
       focusedWireId = null;
 
-      // Update Tab CSS
       document.querySelectorAll('.step-tab').forEach(t => t.classList.remove('active'));
       const activeTab = document.getElementById('tab' + groupKey.charAt(0).toUpperCase() + groupKey.slice(1));
       if (activeTab) activeTab.classList.add('active');
 
-      // Update Instructions Card
       const info = STEP_DESCS[groupKey];
-      document.getElementById('stepCardTitle').innerText = info.title;
-      document.getElementById('stepCardText').innerText = info.text;
+      document.getElementById('stepCardTitle').innerHTML = info.title;
+      document.getElementById('stepCardText').innerHTML = info.text;
 
       renderWireList();
       renderSvgWires();
@@ -1186,7 +1296,6 @@
         html += `
           <div class="wire-item ${isHover ? 'highlighted' : ''}" 
                onmouseenter="focusWire('${w.id}')" 
-               onmouseleave="unfocusWire()"
                onclick="focusWire('${w.id}')">
             <div class="wire-item-left">
               <div class="wire-color-indicator" style="background:${w.color};"></div>
@@ -1207,7 +1316,6 @@
       renderWireList();
       renderSvgWires();
 
-      // Highlight target terminal pins physically
       document.querySelectorAll('.pin-target').forEach(p => p.classList.remove('pin-focused'));
       const wire = WIRES.find(w => w.id === wireId);
       if (wire) {
@@ -1218,11 +1326,6 @@
       }
     }
 
-    function unfocusWire() {
-      // Optional: keep last clicked or clear on mouseleave
-    }
-
-    // Geometry Calculation
     function getCenter(id) {
       const el = document.getElementById(id);
       if (!el) return { x: 0, y: 0 };
