@@ -978,7 +978,7 @@
       frame.classList.remove('scan-error', 'scan-success');
       void frame.offsetWidth; // Reflow
       frame.classList.add('scan-error');
-      label.innerText = '✕ ' + msg;
+      label.innerText = msg;
 
       setTimeout(() => {
         frame.classList.remove('scan-error');
