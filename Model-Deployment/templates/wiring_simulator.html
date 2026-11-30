@@ -492,66 +492,78 @@
       letter-spacing: 2px;
     }
 
-    /* 3. Relay Module 8-Channel */
+    /* 3. Relay Module 8-Channel (Tongling Blue Relays & Blue Terminals matching real photo) */
     #boardRelay {
       top: 500px;
       left: 420px;
-      width: 540px;
-      height: 310px;
-      background: #1e3a8a;
-      border: 3px solid #172554;
+      width: 550px;
+      height: 330px;
+      background: #0284c7; /* Realistic Cyan-Blue Industrial PCB */
+      border: 3px solid #0369a1;
+      border-radius: 8px;
+    }
+    .relay-pcb-silk {
+      position: absolute;
+      top: 38px;
+      left: 15px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: rgba(255, 255, 255, 0.95);
+      letter-spacing: 1px;
     }
     .relay-screw-terminals {
       position: absolute;
-      top: 14px;
-      left: 18px;
+      top: 10px;
+      right: 18px;
       display: flex;
-      gap: 14px;
+      flex-direction: row-reverse;
+      gap: 5px;
     }
     .relay-terminal-group {
-      width: 48px;
-      background: #15803d;
-      border: 2px solid #14532d;
+      width: 58px;
+      background: #0284c7; /* Blue Terminal Blocks matching real image */
+      border: 2px solid #0369a1;
       border-radius: 4px;
       padding: 3px 2px;
     }
     .screw-slot {
-      height: 19px;
+      height: 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 0 4px;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.58rem;
-      font-weight: 700;
+      font-size: 0.62rem;
+      font-weight: 800;
       color: #fff;
     }
     .metal-screw {
-      width: 11px;
-      height: 11px;
-      background: radial-gradient(circle, #f1f5f9 20%, #64748b 80%);
+      width: 12px;
+      height: 12px;
+      background: radial-gradient(circle, #f8fafc 20%, #94a3b8 80%);
       border-radius: 50%;
-      border: 1px solid #0f172a;
+      border: 1px solid #1e293b;
       position: relative;
     }
     .metal-screw::after {
       content: '';
       position: absolute;
-      top: 4.5px; left: 1px; right: 1px; height: 1.5px;
+      top: 5px; left: 1px; right: 1px; height: 1.8px;
       background: #0f172a;
     }
     .relay-cubes-row {
       position: absolute;
-      top: 110px;
+      top: 95px;
       left: 18px;
       display: flex;
-      gap: 14px;
+      gap: 8px;
     }
     .relay-cube {
-      width: 48px;
-      height: 85px;
-      background: #2563eb;
-      border: 1px solid #93c5fd;
+      width: 58px;
+      height: 100px;
+      background: #2563eb; /* Tongling Blue Cube */
+      border: 1.5px solid #bfdbfe;
       border-radius: 4px;
       color: #fff;
       display: flex;
@@ -560,19 +572,55 @@
       justify-content: center;
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.65rem;
-      font-weight: 700;
+      font-weight: 800;
       text-align: center;
-      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+      box-shadow: 0 6px 10px rgba(0,0,0,0.4);
+      padding: 2px;
+      line-height: 1.25;
+    }
+    .relay-optocouplers-row {
+      position: absolute;
+      bottom: 60px;
+      left: 20px;
+      display: flex;
+      gap: 12px;
+    }
+    .opto-ic {
+      width: 24px;
+      height: 20px;
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.5rem;
+      color: #64748b;
     }
     .relay-pins-control {
       position: absolute;
-      bottom: 15px;
-      right: 25px;
-      background: #111827;
-      padding: 4px 8px;
+      bottom: 12px;
+      left: 25px;
+      background: #0f172a;
+      padding: 4px 10px;
       border-radius: 4px;
+      border: 1px solid #334155;
       display: flex;
-      gap: 7px;
+      gap: 9px;
+    }
+    .relay-jumper-cap {
+      position: absolute;
+      bottom: 12px;
+      right: 25px;
+      background: #eab308; /* Yellow Jumper Cap VCC-JDVCC */
+      color: #000;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.58rem;
+      font-weight: 800;
+      border: 1px solid #ca8a04;
     }
 
     /* 4. Tower Light XH50-3T/W-J */
@@ -1000,64 +1048,92 @@
         </div>
       </div>
 
-      <!-- 5. Relay Module 8-CH (Active LOW) -->
+      <!-- 5. Relay Module 8-CH (Tongling Blue Relays & Blue Terminals matching real photo) -->
       <div class="module-box" id="boardRelay">
-        <div class="module-label" style="background:#172554; color:#bfdbfe; width:100%;">
-          <span>โมดูลรีเลย์ 8 ช่อง (Relay Module)</span>
-          <span>สวิตชิ่งตัดต่อไฟ 12V</span>
+        <div class="module-label" style="background:#0369a1; color:#fff; width:100%;">
+          <span>8-Channel Relay Module (Tongling 5VDC)</span>
+          <span style="color:#fef08a;">Active LOW</span>
         </div>
 
-        <!-- Green Screw Terminals (Top) -->
+        <div class="relay-pcb-silk">8 Relay Module</div>
+
+        <!-- Blue Screw Terminals (Top) -->
         <div class="relay-screw-terminals">
           <!-- CH1 -->
-          <div class="relay-terminal-group" title="CH1: ไฟเขียว Tower Light">
+          <div class="relay-terminal-group" title="K1 (CH1): ไฟเขียว Tower Light">
             <div class="screw-slot"><span class="metal-screw pin-target" id="rNO1"></span><span>NO</span></div>
             <div class="screw-slot"><span class="metal-screw pin-target" id="rCOM1"></span><span>COM</span></div>
             <div class="screw-slot"><span class="metal-screw"></span><span>NC</span></div>
           </div>
           <!-- CH2 -->
-          <div class="relay-terminal-group" title="CH2: ไฟเหลือง Tower Light">
+          <div class="relay-terminal-group" title="K2 (CH2): ไฟเหลือง Tower Light">
             <div class="screw-slot"><span class="metal-screw pin-target" id="rNO2"></span><span>NO</span></div>
             <div class="screw-slot"><span class="metal-screw pin-target" id="rCOM2"></span><span>COM</span></div>
             <div class="screw-slot"><span class="metal-screw"></span><span>NC</span></div>
           </div>
           <!-- CH3 -->
-          <div class="relay-terminal-group" title="CH3: ไฟแดง Tower Light">
+          <div class="relay-terminal-group" title="K3 (CH3): ไฟแดง Tower Light">
             <div class="screw-slot"><span class="metal-screw pin-target" id="rNO3"></span><span>NO</span></div>
             <div class="screw-slot"><span class="metal-screw pin-target" id="rCOM3"></span><span>COM</span></div>
             <div class="screw-slot"><span class="metal-screw"></span><span>NC</span></div>
           </div>
           <!-- CH4 -->
-          <div class="relay-terminal-group" title="CH4: เสียง Buzzer">
+          <div class="relay-terminal-group" title="K4 (CH4): เสียง Buzzer">
             <div class="screw-slot"><span class="metal-screw pin-target" id="rNO4"></span><span>NO</span></div>
             <div class="screw-slot"><span class="metal-screw pin-target" id="rCOM4"></span><span>COM</span></div>
             <div class="screw-slot"><span class="metal-screw"></span><span>NC</span></div>
           </div>
           <!-- CH5 -->
-          <div class="relay-terminal-group" title="CH5: หลอดไฟหน้าตู้สีเขียว">
+          <div class="relay-terminal-group" title="K5 (CH5): หลอดไฟหน้าตู้สีเขียว">
             <div class="screw-slot"><span class="metal-screw pin-target" id="rNO5"></span><span>NO</span></div>
             <div class="screw-slot"><span class="metal-screw pin-target" id="rCOM5"></span><span>COM</span></div>
             <div class="screw-slot"><span class="metal-screw"></span><span>NC</span></div>
           </div>
           <!-- CH6 -->
-          <div class="relay-terminal-group" title="CH6: หลอดไฟหน้าตู้สีแดง">
+          <div class="relay-terminal-group" title="K6 (CH6): หลอดไฟหน้าตู้สีแดง">
             <div class="screw-slot"><span class="metal-screw pin-target" id="rNO6"></span><span>NO</span></div>
             <div class="screw-slot"><span class="metal-screw pin-target" id="rCOM6"></span><span>COM</span></div>
             <div class="screw-slot"><span class="metal-screw"></span><span>NC</span></div>
           </div>
+          <!-- CH7 Spare -->
+          <div class="relay-terminal-group" style="opacity:0.6;">
+            <div class="screw-slot"><span class="metal-screw"></span><span>NO</span></div>
+            <div class="screw-slot"><span class="metal-screw"></span><span>COM</span></div>
+            <div class="screw-slot"><span class="metal-screw"></span><span>NC</span></div>
+          </div>
+          <!-- CH8 Spare -->
+          <div class="relay-terminal-group" style="opacity:0.6;">
+            <div class="screw-slot"><span class="metal-screw"></span><span>NO</span></div>
+            <div class="screw-slot"><span class="metal-screw"></span><span>COM</span></div>
+            <div class="screw-slot"><span class="metal-screw"></span><span>NC</span></div>
+          </div>
         </div>
 
-        <!-- Blue Relay Cubes -->
+        <!-- 8 Blue Tongling Relay Cubes with Exact Print -->
         <div class="relay-cubes-row">
-          <div class="relay-cube" id="cubeRelay1">CH1<br><small>ไฟเขียว</small></div>
-          <div class="relay-cube" id="cubeRelay2">CH2<br><small>ไฟเหลือง</small></div>
-          <div class="relay-cube" id="cubeRelay3">CH3<br><small>ไฟแดง</small></div>
-          <div class="relay-cube" id="cubeRelay4">CH4<br><small>Buzzer</small></div>
-          <div class="relay-cube" id="cubeRelay5">CH5<br><small>Pilot G</small></div>
-          <div class="relay-cube" id="cubeRelay6">CH6<br><small>Pilot R</small></div>
+          <div class="relay-cube" id="cubeRelay1">TONGLING<br>5VDC<br><small style="color:#fef08a;">K1: เขียว</small></div>
+          <div class="relay-cube" id="cubeRelay2">TONGLING<br>5VDC<br><small style="color:#fef08a;">K2: เหลือง</small></div>
+          <div class="relay-cube" id="cubeRelay3">TONGLING<br>5VDC<br><small style="color:#fef08a;">K3: แดง</small></div>
+          <div class="relay-cube" id="cubeRelay4">TONGLING<br>5VDC<br><small style="color:#fef08a;">K4: Buzzer</small></div>
+          <div class="relay-cube" id="cubeRelay5">TONGLING<br>5VDC<br><small style="color:#fef08a;">K5: Pilot G</small></div>
+          <div class="relay-cube" id="cubeRelay6">TONGLING<br>5VDC<br><small style="color:#fef08a;">K6: Pilot R</small></div>
+          <div class="relay-cube" style="opacity:0.6;">TONGLING<br>5VDC<br><small>K7 (ว่าง)</small></div>
+          <div class="relay-cube" style="opacity:0.6;">TONGLING<br>5VDC<br><small>K8 (ว่าง)</small></div>
         </div>
 
-        <!-- Pin Header to Arduino (Bottom Right) -->
+        <!-- Optocouplers and Indicator LEDs Row -->
+        <div class="relay-optocouplers-row">
+          <div class="opto-ic">817C</div>
+          <div class="opto-ic">817C</div>
+          <div class="opto-ic">817C</div>
+          <div class="opto-ic">817C</div>
+          <div class="opto-ic">817C</div>
+          <div class="opto-ic">817C</div>
+          <div class="opto-ic">817C</div>
+          <div class="opto-ic">817C</div>
+        </div>
+
+        <!-- Pin Header to Arduino (Matches exact printed sequence on PCB: GND, IN1-IN8, VCC) -->
         <div class="relay-pins-control">
           <div class="pin-hole pin-target" id="rGND"><span class="pin-tag">GND</span></div>
           <div class="pin-hole pin-target" id="rIN1"><span class="pin-tag">IN1</span></div>
@@ -1066,8 +1142,13 @@
           <div class="pin-hole pin-target" id="rIN4"><span class="pin-tag">IN4</span></div>
           <div class="pin-hole pin-target" id="rIN5"><span class="pin-tag">IN5</span></div>
           <div class="pin-hole pin-target" id="rIN6"><span class="pin-tag">IN6</span></div>
+          <div class="pin-hole pin-target" id="rIN7" style="opacity:0.4;"><span class="pin-tag">IN7</span></div>
+          <div class="pin-hole pin-target" id="rIN8" style="opacity:0.4;"><span class="pin-tag">IN8</span></div>
           <div class="pin-hole pin-target" id="rVCC"><span class="pin-tag">VCC</span></div>
         </div>
+
+        <!-- Yellow Jumper Cap (VCC - JD-VCC) -->
+        <div class="relay-jumper-cap">VCC-JD-VCC [JUMPER]</div>
       </div>
 
       <!-- 6. Tower Light XH50-3T/W-J -->
