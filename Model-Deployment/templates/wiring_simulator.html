@@ -287,6 +287,7 @@
       border-radius: 10px;
       box-shadow: 0 10px 25px rgba(0,0,0,0.7);
       z-index: 10;
+      user-select: none;
     }
     .module-label {
       background: #1e293b;
@@ -299,6 +300,16 @@
       border-bottom: 1px solid #334155;
       display: flex;
       justify-content: space-between;
+      cursor: grab;
+    }
+    .module-label:active {
+      cursor: grabbing;
+    }
+    .module-box.is-dragging {
+      z-index: 99 !important;
+      opacity: 0.92;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.9);
+      outline: 2px solid var(--accent);
     }
 
     /* Pin Highlighting on Hover */
@@ -990,6 +1001,7 @@
       <button class="btn-sim" id="btnFail" onclick="setSimState('fail')">🔴 ไม่ผ่าน (FAIL)</button>
       <div style="width: 1px; height: 24px; background: #334155; margin: 0 4px;"></div>
       <button class="btn-sim" id="btnShowAll" onclick="filterStep('all')" style="background:#0284c7; border-color:#38bdf8;">แสดงสายไฟทั้งหมด</button>
+      <button class="btn-sim" onclick="resetAllPositions()" style="background:#334155; border-color:#64748b;" title="รีเซ็ตตำแหน่งอุปกรณ์กลับที่เดิม">🔄 รีเซ็ตตำแหน่ง</button>
     </div>
   </header>
 
@@ -1540,9 +1552,81 @@
       document.getElementById('wiresSvg').innerHTML = svg;
     }
 
+    // Drag and Drop Engine for Modules
+    const DEFAULT_POSITIONS = {};
+    let activeDragModule = null;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let moduleStartLeft = 0;
+    let moduleStartTop = 0;
+
+    function initDraggableModules() {
+      const canvas = document.getElementById('canvas');
+      const modules = document.querySelectorAll('.module-box');
+
+      modules.forEach(mod => {
+        // Record default position
+        DEFAULT_POSITIONS[mod.id] = {
+          left: mod.offsetLeft,
+          top: mod.offsetTop
+        };
+
+        const label = mod.querySelector('.module-label');
+        const handle = label || mod;
+
+        handle.addEventListener('mousedown', (e) => {
+          // If click was on a button/input inside label, ignore
+          if (e.target.tagName === 'BUTTON' || e.target.classList.contains('knob-bezel')) return;
+
+          activeDragModule = mod;
+          mod.classList.add('is-dragging');
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+          moduleStartLeft = mod.offsetLeft;
+          moduleStartTop = mod.offsetTop;
+          e.preventDefault();
+        });
+      });
+
+      document.addEventListener('mousemove', (e) => {
+        if (!activeDragModule) return;
+        const dx = e.clientX - dragStartX;
+        const dy = e.clientY - dragStartY;
+
+        const newLeft = Math.max(10, moduleStartLeft + dx);
+        const newTop = Math.max(10, moduleStartTop + dy);
+
+        activeDragModule.style.left = `${newLeft}px`;
+        activeDragModule.style.top = `${newTop}px`;
+
+        // Realtime dynamic re-render of wires
+        renderSvgWires();
+      });
+
+      document.addEventListener('mouseup', () => {
+        if (activeDragModule) {
+          activeDragModule.classList.remove('is-dragging');
+          activeDragModule = null;
+          renderSvgWires();
+        }
+      });
+    }
+
+    function resetAllPositions() {
+      Object.keys(DEFAULT_POSITIONS).forEach(id => {
+        const mod = document.getElementById(id);
+        if (mod) {
+          mod.style.left = `${DEFAULT_POSITIONS[id].left}px`;
+          mod.style.top = `${DEFAULT_POSITIONS[id].top}px`;
+        }
+      });
+      renderSvgWires();
+    }
+
     window.addEventListener('load', () => {
       filterStep('all');
       refreshHardwareOutputs();
+      initDraggableModules();
       setTimeout(renderSvgWires, 250);
     });
     window.addEventListener('resize', renderSvgWires);
