@@ -492,13 +492,13 @@
       letter-spacing: 2px;
     }
 
-    /* 3. Relay Module 8-Channel (Tongling Blue Relays & Blue Terminals matching real photo) */
+    /* 3. Relay Module 2-Channel (Tongling Blue Relays & Blue Terminals matching real 2-channel photo) */
     #boardRelay {
-      top: 490px;
-      left: 420px;
-      width: 580px;
-      height: 380px;
-      background: #0077b6; /* High-saturation Cyan-Blue PCB like real photo */
+      top: 500px;
+      left: 500px;
+      width: 320px;
+      height: 360px;
+      background: #0077b6; /* Cyan-Blue PCB */
       border: 3px solid #023e8a;
       border-radius: 8px;
       box-shadow: 0 16px 30px rgba(0,0,0,0.6);
@@ -519,8 +519,8 @@
 
     .relay-pcb-silk {
       position: absolute;
-      top: 40px;
-      left: 18px;
+      top: 25px;
+      left: 20px;
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.95rem;
       font-weight: 800;
@@ -531,17 +531,17 @@
     .relay-screw-terminals {
       position: absolute;
       top: 15px;
-      right: 18px;
+      right: 20px;
       display: flex;
-      gap: 7px;
+      gap: 12px;
     }
     .relay-terminal-group {
-      width: 60px;
-      height: 54px;
+      width: 80px;
+      height: 56px;
       background: #0096c7; /* Blue Terminal Blocks */
       border: 2px solid #03045e;
       border-radius: 4px;
-      padding: 3px 2px;
+      padding: 3px 4px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -554,7 +554,7 @@
       justify-content: space-between;
       padding: 0 4px;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.62rem;
+      font-size: 0.65rem;
       font-weight: 800;
       color: #ffffff;
     }
@@ -586,14 +586,14 @@
 
     .relay-cubes-row {
       position: absolute;
-      top: 82px;
-      left: 18px;
+      top: 85px;
+      left: 30px;
       display: flex;
-      gap: 7px;
+      gap: 20px;
     }
     .relay-cube {
-      width: 60px;
-      height: 114px;
+      width: 110px;
+      height: 120px;
       background: #1d4ed8; /* Blue Tongling Relay Cube */
       border: 2px solid #93c5fd;
       border-radius: 4px;
@@ -605,33 +605,30 @@
       font-family: 'JetBrains Mono', monospace;
       text-align: center;
       box-shadow: 0 6px 12px rgba(0,0,0,0.45);
-      padding: 5px 2px;
+      padding: 6px 4px;
       line-height: 1.15;
     }
     .relay-brand {
-      font-size: 0.65rem;
+      font-size: 0.68rem;
       font-weight: 800;
       letter-spacing: 0.5px;
       color: #ffffff;
-      display: flex;
-      align-items: center;
-      gap: 2px;
     }
     .relay-rating {
-      font-size: 0.48rem;
+      font-size: 0.52rem;
       color: #bfdbfe;
       line-height: 1.1;
     }
     .relay-model-tag {
-      font-size: 0.5rem;
+      font-size: 0.52rem;
       color: #93c5fd;
       font-weight: 700;
     }
     .relay-purpose-badge {
       background: rgba(0,0,0,0.5);
-      padding: 2px 3px;
+      padding: 3px 6px;
       border-radius: 3px;
-      font-size: 0.58rem;
+      font-size: 0.62rem;
       color: #fef08a;
       width: 95%;
       border: 1px solid rgba(254,240,138,0.3);
@@ -640,27 +637,27 @@
     /* SMD Transistors, Diodes & Optocouplers (EL817) */
     .relay-smd-components {
       position: absolute;
-      top: 210px;
-      left: 18px;
+      top: 220px;
+      left: 55px;
       display: flex;
-      gap: 7px;
+      gap: 70px;
     }
     .smd-driver-channel {
       width: 60px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 3px;
+      gap: 4px;
     }
     .channel-silk-tag {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.55rem;
+      font-size: 0.6rem;
       font-weight: 800;
       color: #ffffff;
     }
     .el817-optocoupler {
-      width: 32px;
-      height: 18px;
+      width: 34px;
+      height: 20px;
       background: #111827;
       border: 1px solid #4b5563;
       border-radius: 2px;
@@ -668,7 +665,7 @@
       align-items: center;
       justify-content: center;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.5rem;
+      font-size: 0.55rem;
       font-weight: 700;
       color: #9ca3af;
       box-shadow: 0 2px 4px rgba(0,0,0,0.5);
@@ -697,27 +694,27 @@
       justify-content: center;
     }
 
-    /* Pin Header to Arduino (Matches exact printed sequence on PCB) */
+    /* Pin Header to Arduino (2-Channel Relay: GND, IN1, IN2, VCC) */
     .relay-pins-control {
       position: absolute;
-      bottom: 18px;
-      left: 18px;
+      bottom: 20px;
+      left: 30px;
       background: #0f172a;
-      padding: 6px 10px;
+      padding: 6px 14px;
       border-radius: 4px;
       border: 1px solid #334155;
       display: flex;
-      gap: 8px;
+      gap: 12px;
     }
     .relay-jumper-section {
       position: absolute;
-      bottom: 18px;
-      right: 18px;
+      bottom: 20px;
+      right: 25px;
       display: flex;
       align-items: center;
       gap: 6px;
       background: #0f172a;
-      padding: 6px 8px;
+      padding: 6px 10px;
       border-radius: 4px;
       border: 1px solid #334155;
     }
@@ -728,10 +725,10 @@
     .relay-jumper-cap {
       background: #eab308; /* Yellow Jumper Cap VCC-JDVCC */
       color: #000;
-      padding: 2px 6px;
+      padding: 3px 8px;
       border-radius: 3px;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.6rem;
+      font-size: 0.62rem;
       font-weight: 800;
       border: 1px solid #ca8a04;
       box-shadow: 0 2px 5px rgba(0,0,0,0.4);
@@ -1162,7 +1159,7 @@
         </div>
       </div>
 
-      <!-- 5. Relay Module 8-CH (Tongling Blue Relays & Blue Terminals matching real photo) -->
+      <!-- 5. Relay Module 2-CH (Tongling Blue Relays & Blue Terminals matching real 2-channel photo) -->
       <div class="module-box" id="boardRelay">
         <!-- 4 Corner Mounting Holes -->
         <div class="relay-mounting-hole hole-tl"></div>
@@ -1171,166 +1168,46 @@
         <div class="relay-mounting-hole hole-br"></div>
 
         <div class="module-label" style="background:#0369a1; color:#fff; width:100%;">
-          <span>8-Channel Relay Module (Tongling JQC-3FF-S-Z 5VDC)</span>
+          <span>2-Channel Relay Module (5VDC)</span>
           <span style="color:#fef08a;">Active LOW</span>
         </div>
 
-        <div class="relay-pcb-silk">8 Relay Module</div>
+        <div class="relay-pcb-silk">2 Relay Module</div>
 
-        <!-- Blue Screw Terminals (Top) - Sequence: CH8 down to CH1 (NOx COMx NCx) -->
+        <!-- Blue Screw Terminals (Top) - Sequence: CH2 on left, CH1 on right -->
         <div class="relay-screw-terminals">
-          <!-- CH8 Spare -->
-          <div class="relay-terminal-group" style="opacity:0.6;">
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head"></span></div><span>NO8</span></div>
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head"></span></div><span>COM8</span></div>
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head"></span></div><span>NC8</span></div>
-          </div>
-          <!-- CH7 Spare -->
-          <div class="relay-terminal-group" style="opacity:0.6;">
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head"></span></div><span>NO7</span></div>
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head"></span></div><span>COM7</span></div>
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head"></span></div><span>NC7</span></div>
-          </div>
-          <!-- CH6 -->
-          <div class="relay-terminal-group" title="K6 (CH6): หลอดไฟหน้าตู้สีแดง">
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head pin-target" id="rNO6"></span></div><span>NO6</span></div>
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head pin-target pin-focused" id="rCOM6"></span></div><span>COM6</span></div>
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head"></span></div><span>NC6</span></div>
-          </div>
-          <!-- CH5 -->
-          <div class="relay-terminal-group" title="K5 (CH5): หลอดไฟหน้าตู้สีเขียว">
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head pin-target" id="rNO5"></span></div><span>NO5</span></div>
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head pin-target pin-focused" id="rCOM5"></span></div><span>COM5</span></div>
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head"></span></div><span>NC5</span></div>
-          </div>
-          <!-- CH4 -->
-          <div class="relay-terminal-group" title="K4 (CH4): เสียง Buzzer">
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head pin-target" id="rNO4"></span></div><span>NO4</span></div>
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head pin-target pin-focused" id="rCOM4"></span></div><span>COM4</span></div>
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head"></span></div><span>NC4</span></div>
-          </div>
-          <!-- CH3 -->
-          <div class="relay-terminal-group" title="K3 (CH3): ไฟแดง Tower Light">
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head pin-target" id="rNO3"></span></div><span>NO3</span></div>
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head pin-target pin-focused" id="rCOM3"></span></div><span>COM3</span></div>
-            <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head"></span></div><span>NC3</span></div>
-          </div>
           <!-- CH2 -->
-          <div class="relay-terminal-group" title="K2 (CH2): ไฟเหลือง Tower Light">
+          <div class="relay-terminal-group" title="K2 (CH2): ไม่ผ่าน (FAIL) -> ไฟแดง Tower Light + เสียง Buzzer">
             <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head pin-target" id="rNO2"></span></div><span>NO2</span></div>
             <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head pin-target pin-focused" id="rCOM2"></span></div><span>COM2</span></div>
             <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head"></span></div><span>NC2</span></div>
           </div>
           <!-- CH1 -->
-          <div class="relay-terminal-group" title="K1 (CH1): ไฟเขียว Tower Light">
+          <div class="relay-terminal-group" title="K1 (CH1): ผ่าน (PASS) -> ไฟเขียว Tower Light">
             <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head pin-target" id="rNO1"></span></div><span>NO1</span></div>
             <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head pin-target pin-focused" id="rCOM1"></span></div><span>COM1</span></div>
             <div class="screw-slot"><div class="screw-round-entry"><span class="screw-metal-head"></span></div><span>NC1</span></div>
           </div>
         </div>
 
-        <!-- 8 Blue Tongling Relay Cubes with Exact Print matching real photo (CH8 down to CH1) -->
+        <!-- 2 Blue Tongling Relay Cubes (CH2 left, CH1 right) -->
         <div class="relay-cubes-row">
-          <div class="relay-cube" style="opacity:0.65;">
-            <div class="relay-brand">TONGLING 5VDC</div>
-            <div class="relay-rating">10A 250VAC<br>15A 125VAC<br>10A 250VAC</div>
-            <div class="relay-model-tag">JQC-3FF-S-Z</div>
-            <div class="relay-purpose-badge" style="color:#94a3b8;">K8: (ว่าง)</div>
-          </div>
-          <div class="relay-cube" style="opacity:0.65;">
-            <div class="relay-brand">TONGLING 5VDC</div>
-            <div class="relay-rating">10A 250VAC<br>15A 125VAC<br>10A 250VAC</div>
-            <div class="relay-model-tag">JQC-3FF-S-Z</div>
-            <div class="relay-purpose-badge" style="color:#94a3b8;">K7: (ว่าง)</div>
-          </div>
-          <div class="relay-cube" id="cubeRelay6">
-            <div class="relay-brand">TONGLING 5VDC</div>
-            <div class="relay-rating">10A 250VAC<br>15A 125VAC<br>10A 250VAC</div>
-            <div class="relay-model-tag">JQC-3FF-S-Z</div>
-            <div class="relay-purpose-badge">K6: Pilot R</div>
-          </div>
-          <div class="relay-cube" id="cubeRelay5">
-            <div class="relay-brand">TONGLING 5VDC</div>
-            <div class="relay-rating">10A 250VAC<br>15A 125VAC<br>10A 250VAC</div>
-            <div class="relay-model-tag">JQC-3FF-S-Z</div>
-            <div class="relay-purpose-badge">K5: Pilot G</div>
-          </div>
-          <div class="relay-cube" id="cubeRelay4">
-            <div class="relay-brand">TONGLING 5VDC</div>
-            <div class="relay-rating">10A 250VAC<br>15A 125VAC<br>10A 250VAC</div>
-            <div class="relay-model-tag">JQC-3FF-S-Z</div>
-            <div class="relay-purpose-badge">K4: Buzzer</div>
-          </div>
-          <div class="relay-cube" id="cubeRelay3">
-            <div class="relay-brand">TONGLING 5VDC</div>
-            <div class="relay-rating">10A 250VAC<br>15A 125VAC<br>10A 250VAC</div>
-            <div class="relay-model-tag">JQC-3FF-S-Z</div>
-            <div class="relay-purpose-badge">K3: แดง</div>
-          </div>
           <div class="relay-cube" id="cubeRelay2">
             <div class="relay-brand">TONGLING 5VDC</div>
             <div class="relay-rating">10A 250VAC<br>15A 125VAC<br>10A 250VAC</div>
             <div class="relay-model-tag">JQC-3FF-S-Z</div>
-            <div class="relay-purpose-badge">K2: เหลือง</div>
+            <div class="relay-purpose-badge" style="background:rgba(185,28,28,0.7); color:#fff; border-color:#ef4444;">K2: แดง+หวูด (FAIL)</div>
           </div>
           <div class="relay-cube" id="cubeRelay1">
             <div class="relay-brand">TONGLING 5VDC</div>
             <div class="relay-rating">10A 250VAC<br>15A 125VAC<br>10A 250VAC</div>
             <div class="relay-model-tag">JQC-3FF-S-Z</div>
-            <div class="relay-purpose-badge">K1: เขียว</div>
+            <div class="relay-purpose-badge" style="background:rgba(21,128,61,0.7); color:#fff; border-color:#22c55e;">K1: เขียว (PASS)</div>
           </div>
         </div>
 
-        <!-- Optocouplers (817C) and SMD Indicator LEDs Row (CH8 down to CH1) -->
+        <!-- Optocouplers (817C) and SMD Indicator LEDs Row -->
         <div class="relay-smd-components">
-          <div class="smd-driver-channel" style="opacity:0.65;">
-            <div class="channel-silk-tag">IN8</div>
-            <div class="el817-optocoupler">817C</div>
-            <div class="smd-row-indicators">
-              <div class="smd-led-indicator"></div>
-              <div class="smd-resistor">102</div>
-            </div>
-          </div>
-          <div class="smd-driver-channel" style="opacity:0.65;">
-            <div class="channel-silk-tag">IN7</div>
-            <div class="el817-optocoupler">817C</div>
-            <div class="smd-row-indicators">
-              <div class="smd-led-indicator"></div>
-              <div class="smd-resistor">102</div>
-            </div>
-          </div>
-          <div class="smd-driver-channel">
-            <div class="channel-silk-tag">IN6</div>
-            <div class="el817-optocoupler">817C</div>
-            <div class="smd-row-indicators">
-              <div class="smd-led-indicator"></div>
-              <div class="smd-resistor">102</div>
-            </div>
-          </div>
-          <div class="smd-driver-channel">
-            <div class="channel-silk-tag">IN5</div>
-            <div class="el817-optocoupler">817C</div>
-            <div class="smd-row-indicators">
-              <div class="smd-led-indicator"></div>
-              <div class="smd-resistor">102</div>
-            </div>
-          </div>
-          <div class="smd-driver-channel">
-            <div class="channel-silk-tag">IN4</div>
-            <div class="el817-optocoupler">817C</div>
-            <div class="smd-row-indicators">
-              <div class="smd-led-indicator"></div>
-              <div class="smd-resistor">102</div>
-            </div>
-          </div>
-          <div class="smd-driver-channel">
-            <div class="channel-silk-tag">IN3</div>
-            <div class="el817-optocoupler">817C</div>
-            <div class="smd-row-indicators">
-              <div class="smd-led-indicator"></div>
-              <div class="smd-resistor">102</div>
-            </div>
-          </div>
           <div class="smd-driver-channel">
             <div class="channel-silk-tag">IN2</div>
             <div class="el817-optocoupler">817C</div>
@@ -1349,19 +1226,22 @@
           </div>
         </div>
 
-        <!-- Pin Header to Arduino (Matches exact printed sequence on PCB: GND, IN1-IN8, VCC or mirrored) -->
+        <!-- Pin Header to Arduino (4 Pins: GND, IN1, IN2, VCC) -->
         <div class="relay-pins-control">
           <div class="pin-hole pin-target" id="rGND"><span class="pin-tag">GND</span></div>
-          <div class="pin-hole pin-target" id="rIN8" style="opacity:0.4;"><span class="pin-tag">IN8</span></div>
-          <div class="pin-hole pin-target" id="rIN7" style="opacity:0.4;"><span class="pin-tag">IN7</span></div>
-          <div class="pin-hole pin-target" id="rIN6"><span class="pin-tag">IN6</span></div>
-          <div class="pin-hole pin-target" id="rIN5"><span class="pin-tag">IN5</span></div>
-          <div class="pin-hole pin-target" id="rIN4"><span class="pin-tag">IN4</span></div>
-          <div class="pin-hole pin-target" id="rIN3"><span class="pin-tag">IN3</span></div>
           <div class="pin-hole pin-target" id="rIN2"><span class="pin-tag">IN2</span></div>
           <div class="pin-hole pin-target" id="rIN1"><span class="pin-tag">IN1</span></div>
           <div class="pin-hole pin-target" id="rVCC"><span class="pin-tag">VCC</span></div>
         </div>
+
+        <!-- Jumper Section: GND, VCC, JD-VCC with Yellow Jumper Cap -->
+        <div class="relay-jumper-section" title="VCC-JD-VCC Jumper Cap (คงไว้เพื่อรับไฟ 5V จาก Arduino)">
+          <div class="relay-jumper-pins">
+            <span style="font-size:0.55rem; color:#94a3b8; font-family:'JetBrains Mono';">GND</span>
+            <div class="relay-jumper-cap">VCC ⚯ JD-VCC</div>
+          </div>
+        </div>
+      </div>
 
         <!-- Jumper Section matching real photo: GND, VCC, JD-VCC with Yellow Jumper Cap -->
         <div class="relay-jumper-section" title="VCC-JD-VCC Jumper Cap (คงไว้เพื่อรับไฟ 5V จาก Arduino)">
@@ -1435,44 +1315,31 @@
   </div>
 
   <script>
-    // Wire Definitions utilizing Breadboard Bus
+    // Wire Definitions for 2-Channel Relay Module (Plan A: Pass = Green, Fail = Red + Buzzer)
     const WIRES = [
       // Group 1: Power to Breadboard Bus & COM Distribution
       { id: 'w_bb_pwr', from: 'term12V_Pos', to: 'bb_pwr_in', color: '#dc2626', width: 4, group: 'step1', fromName: '+12V (Power Supply)', toName: 'รางบวก [+] บน Breadboard', desc: 'จ่ายไฟบวก 12V เข้าหัวแถวรางบวกของ Breadboard' },
       { id: 'w_bb_gnd', from: 'term12V_Neg', to: 'bb_gnd_in', color: '#3b82f6', width: 4, group: 'step1', fromName: '-12V (Power Supply)', toName: 'รางลบ [-] บน Breadboard', desc: 'จ่ายไฟลบ 12V เข้าหัวแถวรางลบของ Breadboard' },
       
-      { id: 'w_com1', from: 'bb_c1', to: 'rCOM1', color: '#dc2626', width: 3, group: 'step1', fromName: 'ราง [+] Breadboard', toName: 'COM 1 (Relay)', desc: 'ดึงไฟ +12V จาก Breadboard เสียบเข้า COM 1' },
-      { id: 'w_com2', from: 'bb_c2', to: 'rCOM2', color: '#dc2626', width: 3, group: 'step1', fromName: 'ราง [+] Breadboard', toName: 'COM 2 (Relay)', desc: 'ดึงไฟ +12V จาก Breadboard เสียบเข้า COM 2' },
-      { id: 'w_com3', from: 'bb_c3', to: 'rCOM3', color: '#dc2626', width: 3, group: 'step1', fromName: 'ราง [+] Breadboard', toName: 'COM 3 (Relay)', desc: 'ดึงไฟ +12V จาก Breadboard เสียบเข้า COM 3' },
-      { id: 'w_com4', from: 'bb_c4', to: 'rCOM4', color: '#dc2626', width: 3, group: 'step1', fromName: 'ราง [+] Breadboard', toName: 'COM 4 (Relay)', desc: 'ดึงไฟ +12V จาก Breadboard เสียบเข้า COM 4' },
-      { id: 'w_com5', from: 'bb_c5', to: 'rCOM5', color: '#dc2626', width: 3, group: 'step1', fromName: 'ราง [+] Breadboard', toName: 'COM 5 (Relay)', desc: 'ดึงไฟ +12V จาก Breadboard เสียบเข้า COM 5' },
-      { id: 'w_com6', from: 'bb_c6', to: 'rCOM6', color: '#dc2626', width: 3, group: 'step1', fromName: 'ราง [+] Breadboard', toName: 'COM 6 (Relay)', desc: 'ดึงไฟ +12V จาก Breadboard เสียบเข้า COM 6' },
+      { id: 'w_com1', from: 'bb_c1', to: 'rCOM1', color: '#dc2626', width: 3, group: 'step1', fromName: 'ราง [+] Breadboard', toName: 'COM 1 (Relay)', desc: 'ดึงไฟ +12V จาก Breadboard เสียบเข้า COM 1 (สำหรับไฟเขียว)' },
+      { id: 'w_com2', from: 'bb_c2', to: 'rCOM2', color: '#dc2626', width: 3, group: 'step1', fromName: 'ราง [+] Breadboard', toName: 'COM 2 (Relay)', desc: 'ดึงไฟ +12V จาก Breadboard เสียบเข้า COM 2 (สำหรับไฟแดง+เสียง)' },
 
       { id: 'w_gnd_tl', from: 'wCom', to: 'bb_g_tl', color: '#3b82f6', width: 3, group: 'step1', fromName: 'สายเทา/ดำ (Tower Light)', toName: 'รางลบ [-] บน Breadboard', desc: 'สายกราว Common เสาไฟ เสียบลงรางลบ Breadboard' },
-      { id: 'w_gnd_pg', from: 'pGreen_X2', to: 'bb_g_pg', color: '#3b82f6', width: 3, group: 'step1', fromName: 'X2 (Green Pilot)', toName: 'รางลบ [-] บน Breadboard', desc: 'ขั้วลบไฟเขียว เสียบลงรางลบ Breadboard' },
-      { id: 'w_gnd_pr', from: 'pRed_X2', to: 'bb_g_pr', color: '#3b82f6', width: 3, group: 'step1', fromName: 'X2 (Red Pilot)', toName: 'รางลบ [-] บน Breadboard', desc: 'ขั้วลบไฟแดง เสียบลงรางลบ Breadboard' },
 
-      // Group 2: Logic Control (Arduino -> Relay Module)
-      { id: 'w_ard_5v', from: 'pin5V', to: 'rVCC', color: '#ef4444', width: 2.5, group: 'step2', fromName: '5V (Arduino)', toName: 'VCC (Relay Board)', desc: 'สายไฟเลี้ยงบอร์ดรีเลย์ 5V' },
-      { id: 'w_ard_gnd', from: 'pinGND_Btm', to: 'rGND', color: '#000000', width: 2.5, group: 'step2', fromName: 'GND (Arduino)', toName: 'GND (Relay Board)', desc: 'สายกราวด์ลอจิกรีเลย์' },
-      { id: 'w_ard_in1', from: 'pin4', to: 'rIN1', color: '#22c55e', width: 2.5, group: 'step2', fromName: 'Pin 4 (Arduino)', toName: 'IN 1 (Relay)', desc: 'คุมเปิดไฟเขียวเมื่อผลตรวจ = ผ่าน' },
-      { id: 'w_ard_in2', from: 'pin5', to: 'rIN2', color: '#eab308', width: 2.5, group: 'step2', fromName: 'Pin 5 (Arduino)', toName: 'IN 2 (Relay)', desc: 'คุมเปิดไฟเหลืองเมื่อ = รอตรวจ' },
-      { id: 'w_ard_in3', from: 'pin6', to: 'rIN3', color: '#ef4444', width: 2.5, group: 'step2', fromName: 'Pin 6 (Arduino)', toName: 'IN 3 (Relay)', desc: 'คุมเปิดไฟแดงเมื่อ = ไม่ผ่าน' },
-      { id: 'w_ard_in4', from: 'pin7', to: 'rIN4', color: '#a855f7', width: 2.5, group: 'step2', fromName: 'Pin 7 (Arduino)', toName: 'IN 4 (Relay)', desc: 'คุมเปิดเสียง Buzzer เตือน' },
-      { id: 'w_ard_in5', from: 'pin8', to: 'rIN5', color: '#10b981', width: 2.5, group: 'step2', fromName: 'Pin 8 (Arduino)', toName: 'IN 5 (Relay)', desc: 'คุมหลอดไฟเขียวหน้าตู้' },
-      { id: 'w_ard_in6', from: 'pin9', to: 'rIN6', color: '#f43f5e', width: 2.5, group: 'step2', fromName: 'Pin 9 (Arduino)', toName: 'IN 6 (Relay)', desc: 'คุมหลอดไฟแดงหน้าตู้' },
+      // Group 2: Logic Control (Arduino -> 2-CH Relay Module)
+      { id: 'w_ard_5v', from: 'pin5V', to: 'rVCC', color: '#ef4444', width: 2.5, group: 'step2', fromName: '5V (Arduino)', toName: 'VCC (Relay 2CH)', desc: 'สายไฟเลี้ยงบอร์ดรีเลย์ 5V' },
+      { id: 'w_ard_gnd', from: 'pinGND_Btm', to: 'rGND', color: '#000000', width: 2.5, group: 'step2', fromName: 'GND (Arduino)', toName: 'GND (Relay 2CH)', desc: 'สายกราวด์ลอจิกรีเลย์' },
+      { id: 'w_ard_in1', from: 'pin4', to: 'rIN1', color: '#22c55e', width: 2.5, group: 'step2', fromName: 'Pin 4 (Arduino)', toName: 'IN 1 (Relay)', desc: 'คุมเปิดไฟเขียวเมื่อผลตรวจ = ผ่าน (PASS)' },
+      { id: 'w_ard_in2', from: 'pin6', to: 'rIN2', color: '#ef4444', width: 2.5, group: 'step2', fromName: 'Pin 6 (Arduino)', toName: 'IN 2 (Relay)', desc: 'คุมเปิดไฟแดง+เสียงเมื่อ = ไม่ผ่าน (FAIL)' },
 
-      // Group 3: Output Load (Relay NO -> Lamps & Buzzer)
-      { id: 'w_load_tl_g', from: 'rNO1', to: 'wGreen', color: '#22c55e', width: 3, group: 'step3', fromName: 'NO 1 (Relay)', toName: 'สายสีเขียว (Tower Light)', desc: 'จ่ายไฟ 12V ไปหลอดเขียวเมื่อรีเลย์ 1 ทำงาน' },
-      { id: 'w_load_tl_y', from: 'rNO2', to: 'wYellow', color: '#eab308', width: 3, group: 'step3', fromName: 'NO 2 (Relay)', toName: 'สายสีเหลือง (Tower Light)', desc: 'จ่ายไฟ 12V ไปหลอดเหลืองเมื่อรีเลย์ 2 ทำงาน' },
-      { id: 'w_load_tl_r', from: 'rNO3', to: 'wRed', color: '#ef4444', width: 3, group: 'step3', fromName: 'NO 3 (Relay)', toName: 'สายสีแดง (Tower Light)', desc: 'จ่ายไฟ 12V ไปหลอดแดงเมื่อรีเลย์ 3 ทำงาน' },
-      { id: 'w_load_tl_bz', from: 'rNO4', to: 'wBuzzer', color: '#a855f7', width: 3, group: 'step3', fromName: 'NO 4 (Relay)', toName: 'สายบัสเซอร์ (Tower Light)', desc: 'จ่ายไฟ 12V ไปลำโพงเสียงบัสเซอร์' },
-      { id: 'w_load_pg', from: 'rNO5', to: 'pGreen_X1', color: '#10b981', width: 3, group: 'step3', fromName: 'NO 5 (Relay)', toName: 'ขั้ว X1 (Green Pilot)', desc: 'จ่ายไฟ 12V เข้าขั้วบวกไฟเขียวหน้าตู้' },
-      { id: 'w_load_pr', from: 'rNO6', to: 'pRed_X1', color: '#f43f5e', width: 3, group: 'step3', fromName: 'NO 6 (Relay)', toName: 'ขั้ว X1 (Red Pilot)', desc: 'จ่ายไฟ 12V เข้าขั้วบวกไฟแดงหน้าตู้' },
+      // Group 3: Output Load (Relay NO -> Tower Light Green & Red+Buzzer)
+      { id: 'w_load_tl_g', from: 'rNO1', to: 'wGreen', color: '#22c55e', width: 3.5, group: 'step3', fromName: 'NO 1 (Relay)', toName: 'สายสีเขียว (Tower Light)', desc: 'จ่ายไฟ 12V ไปหลอดเขียวเมื่อรีเลย์ 1 ทำงาน (PASS)' },
+      { id: 'w_load_tl_r', from: 'rNO2', to: 'wRed', color: '#ef4444', width: 3.5, group: 'step3', fromName: 'NO 2 (Relay)', toName: 'สายสีแดง (Tower Light)', desc: 'จ่ายไฟ 12V ไปหลอดแดงเมื่อรีเลย์ 2 ทำงาน (FAIL)' },
+      { id: 'w_load_tl_bz', from: 'rNO2', to: 'wBuzzer', color: '#a855f7', width: 3, group: 'step3', fromName: 'NO 2 (Relay)', toName: 'สายบัสเซอร์ (Tower Light)', desc: 'พ่วงสายเสียง Buzzer เข้า NO 2 ด้วยกัน (ร้องพร้อมไฟแดงเตือน)' },
 
       // Group 4: Selector Switch (Arduino Input)
-      { id: 'w_sw_auto', from: 'pin2', to: 'termSw1_4', color: '#38bdf8', width: 2.5, group: 'step4', fromName: 'Pin 2 (Arduino)', toName: 'ขา (4) บล็อก AUTO', desc: 'รับสัญญาณสวิตช์ตำแหน่ง AUTO (AI)' },
-      { id: 'w_sw_man', from: 'pin3', to: 'termSw2_4', color: '#a78bfa', width: 2.5, group: 'step4', fromName: 'Pin 3 (Arduino)', toName: 'ขา (4) บล็อก MANUAL', desc: 'รับสัญญาณสวิตช์ตำแหน่ง MANUAL (Bypass)' },
+      { id: 'w_sw_auto', from: 'pin2', to: 'termSw1_4', color: '#38bdf8', width: 2.5, group: 'step4', fromName: 'Pin 2 (Arduino)', toName: 'ขา (4) บล็อก AUTO', desc: 'รับสัญญาณสวิตช์ตำแหน่ง AUTO (AI ตรวจ PPE)' },
+      { id: 'w_sw_man', from: 'pin3', to: 'termSw2_4', color: '#a78bfa', width: 2.5, group: 'step4', fromName: 'Pin 3 (Arduino)', toName: 'ขา (4) บล็อก MANUAL', desc: 'รับสัญญาณสวิตช์ตำแหน่ง MANUAL (Bypass เปิดไฟเขียวค้าง)' },
       { id: 'w_sw_gnd', from: 'pinGND_Top', to: 'termSw1_3', color: '#000000', width: 2.5, group: 'step4', fromName: 'GND บน (Arduino)', toName: 'ขา (3) บล็อก AUTO', desc: 'สายนิวทรัล/กราวด์เข้าสวิตช์' },
       { id: 'w_sw_br', from: 'termSw1_3', to: 'termSw2_3', color: '#000000', width: 2, group: 'step4', fromName: 'ขา (3) บล็อก AUTO', toName: 'ขา (3) บล็อก MANUAL', desc: 'จั๊มป์สั้นพ่วงกราวด์เข้าขากลางของทั้งสองบล็อก' }
     ];
@@ -1551,20 +1418,20 @@
     // Step Filtering
     const STEP_DESCS = {
       'all': {
-        title: 'รายการสายไฟทั้งหมด (ผ่าน Breadboard)',
-        text: 'สายไฟทั้งหมด 23 เส้น โดยใช้ Breadboard เป็นสะพานแจกจ่ายไฟ +12V และ -12V'
+        title: 'รายการสายไฟทั้งหมด (สำหรับ Relay 2 ช่อง แผน A)',
+        text: 'สายไฟทั้งหมดสำหรับคุม Tower Light เขียว/แดง/เสียง ด้วยบอร์ดรีเลย์ 2 ช่อง + Breadboard'
       },
       'step1': {
-        title: 'ขั้นตอนที่ 1: จ่ายไฟเข้า Breadboard และกระจายเข้า COM รีเลย์',
-        text: '1. ต่อไฟ +12V และ -12V จาก Power Supply มาปักหัวแถวราง Breadboard<br>2. ลากสายจากรางบวก (+) ไปเสียบเข้าช่อง COM 1 ถึง COM 6 ของรีเลย์<br>3. ลากสายกราวของ Tower Light และ Pilot Lamp มาปักลงรางลบ (-)'
+        title: 'ขั้นตอนที่ 1: จ่ายไฟเข้า Breadboard และกระจายเข้า COM รีเลย์ 2 ช่อง',
+        text: '1. ต่อไฟ +12V และ -12V จาก Power Supply มาปักหัวแถวราง Breadboard<br>2. ลากสายจากรางบวก (+) 2 เส้นไปเข้าช่อง COM 1 และ COM 2 ของรีเลย์<br>3. นำสาย Common ลบ (เทา/ดำ) ของ Tower Light มาเสียบลงรางลบ (-)'
       },
       'step2': {
-        title: 'ขั้นตอนที่ 2: สายสัญญาณควบคุมรีเลย์ (5V)',
-        text: 'ต่อสายไฟ 5V และ GND จาก Arduino ไปเลี้ยงบอร์ดรีเลย์ จากนั้นต่อ Digital Pin 4 ถึง 9 เข้าช่อง IN1 ถึง IN6'
+        title: 'ขั้นตอนที่ 2: สายสัญญาณควบคุมรีเลย์ (5V จาก Arduino)',
+        text: '1. ต่อ 5V และ GND จาก Arduino ไปเข้า VCC และ GND ของบอร์ดรีเลย์<br>2. ต่อ Pin 4 เข้า IN 1 (สั่งไฟเขียว PASS)<br>3. ต่อ Pin 6 เข้า IN 2 (สั่งไฟแดง+เสียง FAIL)'
       },
       'step3': {
-        title: 'ขั้นตอนที่ 3: ต่อหลอดไฟและเสียงบัสเซอร์ (Load Output)',
-        text: 'ต่อสายไฟจากขั้ว NO ของแต่ละช่องรีเลย์ วิ่งไปเข้าสายไฟสีเขียว, เหลือง, แดง, บัสเซอร์ และหลอด Pilot Lamp'
+        title: 'ขั้นตอนที่ 3: ต่อหลอดไฟ Tower Light และเสียงเตือน (Load Output)',
+        text: '1. ต่อสายสีเขียวของ Tower Light เข้า NO 1<br>2. ต่อสายสีแดง และสายสีม่วง/ส้ม (Buzzer) มารวมกันเข้าที่ NO 2 (เมื่อไม่ผ่าน จะร้องเตือนพร้อมไฟแดง)'
       },
       'step4': {
         title: 'ขั้นตอนที่ 4: สวิตช์หมุนเลือกโหมด (3-Position Switch)',
