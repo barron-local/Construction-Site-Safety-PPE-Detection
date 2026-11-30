@@ -1613,11 +1613,117 @@ def api_slideshow_upload():
         return jsonify({'error': str(e)}), 500
 
 
+import atexit
+
+caddy_process = None
+
+def ensure_hosts_and_trust(root_dir, exe_to_run):
+    """
+    ตรวจสอบว่าเครื่องปลายทางมีการตั้งค่า hosts และ Caddy trust หรือยัง
+    ถ้ายังไม่มี จะเรียก PowerShell (Admin) เพื่อตั้งค่าให้อัตโนมัติในคลิกเดียว
+    """
+    domains = ["ppe.it.com", "ppe.local"]
+    hosts_path = r"C:\Windows\System32\drivers\etc\hosts"
+    
+    missing_domains = []
+    if os.path.exists(hosts_path):
+        try:
+            with open(hosts_path, "r", encoding="utf-8", errors="ignore") as f:
+                content = f.read()
+            for d in domains:
+                if d.lower() not in content.lower():
+                    missing_domains.append(d)
+        except Exception:
+            missing_domains = domains
+    else:
+        missing_domains = domains
+
+    # ถ้ามี domain ที่ยังไม่ได้ผูกใน hosts ให้เปิด UAC เขียน hosts และสั่ง caddy trust
+    if missing_domains:
+        print(f"[!] First-time setup detected: Missing {missing_domains} in hosts. Requesting Administrator permission...")
+        try:
+            lines_to_add = "\r\n" + "\r\n".join([f"127.0.0.1 {d}" for d in missing_domains]) + "\r\n"
+            # คำสั่ง PowerShell สำหรับเพิ่ม hosts และทำ caddy trust
+            ps_script = f"""
+            [System.IO.File]::AppendAllText('{hosts_path}', '{lines_to_add}')
+            & '{exe_to_run}' trust
+            """
+            import base64
+            encoded_cmd = base64.b64encode(ps_script.encode('utf-16le')).decode('ascii')
+            subprocess.run(
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand",
+                 f"Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile -EncodedCommand {encoded_cmd}' -Wait"],
+                check=True
+            )
+            print("[+] Successfully configured hosts file and trusted Caddy certificate!")
+        except Exception as e:
+            print(f"[-] Could not automatically update hosts: {e}")
+            print(f"[*] Please run as Administrator or add '127.0.0.1 {' '.join(domains)}' to {hosts_path} manually.")
+
+
+def start_caddy_proxy():
+    global caddy_process
+    try:
+        current_dir = os.path.dirname(os.path.abspath(__file__))
+        root_dir = os.path.abspath(os.path.join(current_dir, ".."))
+        caddyfile_path = os.path.join(root_dir, "Caddyfile")
+        caddy_exe = os.path.join(root_dir, "caddy.exe")
+        
+        # Check if caddy.exe exists in root, otherwise fallback to system PATH
+        exe_to_run = caddy_exe if os.path.exists(caddy_exe) else "caddy"
+        
+        # ตรวจสอบและตั้งค่า hosts + trust ให้อัตโนมัติถ้ายังไม่เคยตั้ง
+        ensure_hosts_and_trust(root_dir, exe_to_run)
+        
+        if os.path.exists(caddyfile_path):
+            # หา IP เครื่องในวง LAN
+            lan_ip = "127.0.0.1"
+            try:
+                import socket
+                s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                s.connect(("8.8.8.8", 80))
+                lan_ip = s.getsockname()[0]
+                s.close()
+            except Exception:
+                pass
+
+            print(f"[+] Starting Caddy Reverse Proxy (HTTPS: https://ppe.it.com -> http://localhost:3333)...")
+            caddy_process = subprocess.Popen(
+                [exe_to_run, "run", "--config", caddyfile_path],
+                cwd=root_dir,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL
+            )
+            atexit.register(stop_caddy_proxy)
+            print("==================================================================")
+            print("  PPE DETECTION REVERSE PROXY IS READY!")
+            print(f"  [Local Machine] : https://ppe.it.com  (or https://ppe.local)")
+            print(f"  [LAN / Mobile ] : https://{lan_ip}  (or http://{lan_ip})")
+            print("==================================================================")
+        else:
+            print(f"[-] Caddyfile not found at {caddyfile_path}")
+    except Exception as err:
+        print(f"[-] Could not auto-start Caddy proxy: {err}")
+
+def stop_caddy_proxy():
+    global caddy_process
+    if caddy_process and caddy_process.poll() is None:
+        print("\n[+] Stopping Caddy Reverse Proxy...")
+        caddy_process.terminate()
+        try:
+            caddy_process.wait(timeout=3)
+        except Exception:
+            caddy_process.kill()
+
+
 if __name__ == '__main__':
     try:
+        start_caddy_proxy()
         db.init_db()
         load_model()
         instance_detector.update_settings(current_settings)
         socketio.run(app, debug=False, use_reloader=False, host='localhost', port=3333, allow_unsafe_werkzeug=True)
     except Exception as e:
         print(f"Fatal error starting app: {e}")
+    finally:
+        stop_caddy_proxy()

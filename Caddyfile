@@ -1,0 +1,23 @@
+{
+    # อนุญาตให้ออก Local SSL อัตโนมัติเมื่อเข้าด้วย IP หรือ mDNS
+    auto_https disable_redirects
+}
+
+# 1. เข้าผ่านชื่อโดเมน (เครื่องตัวเอง หรือเครื่องในวง LAN ที่แมป hosts)
+ppe.it.com, ppe.local {
+    tls internal
+    reverse_proxy localhost:3333
+}
+
+# 2. เข้าผ่าน HTTPS โดยตรง (พอร์ต 443) รองรับทั้งเลข IP และชื่อเครื่อง mDNS
+:443 {
+    tls internal {
+        on_demand
+    }
+    reverse_proxy localhost:3333
+}
+
+# 3. เข้าผ่าน HTTP (พอร์ต 80) เพื่อความสะดวกสำหรับเครื่องอื่นในวง LAN ที่ไม่อยากลงใบรับรอง
+:80 {
+    reverse_proxy localhost:3333
+}

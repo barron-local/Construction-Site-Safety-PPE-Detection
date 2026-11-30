@@ -7,6 +7,7 @@ import app as ppe_app
 import os
 
 if __name__ == '__main__':
+    ppe_app.start_caddy_proxy()
     print("[+] Initializing Database & PPE AI Models on GPU...")
     ppe_app.db.init_db()
     ppe_app.load_model()
@@ -15,4 +16,7 @@ if __name__ == '__main__':
     port = int(os.environ.get('PORT', 3333))
     print(f"[+] [PRODUCTION WSGI] Serving application with Waitress on http://localhost:{port}")
     print("[+] Press Ctrl+C to stop.")
-    serve(ppe_app.app, host='0.0.0.0', port=port, threads=8)
+    try:
+        serve(ppe_app.app, host='0.0.0.0', port=port, threads=8)
+    finally:
+        ppe_app.stop_caddy_proxy()
