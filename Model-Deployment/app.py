@@ -672,7 +672,9 @@ def settings():
 @app.route('/kiosk')
 def kiosk_page():
     """Pass/fail checkpoint screen"""
-    return render_template('kiosk.html')
+    req_ppe = current_settings.get('required_ppe', {})
+    mask_required = bool(req_ppe.get('mask', False))
+    return render_template('kiosk.html', mask_required=mask_required)
 
 @app.route('/kiosk_preview')
 def kiosk_preview_page():
@@ -683,6 +685,13 @@ def kiosk_preview_page():
 @app.route('/api/kiosk_state')
 def kiosk_state_api():
     state = kiosk.get_state()
+    # ตรวจสอบ required ppe จาก current_settings โดยตรง เพื่อไม่ให้เกิดอาการกระพริบตอน reset/load
+    req_cfg = current_settings.get('required_ppe') or {'helmet': True, 'vest': True}
+    required_items = [k for k in ['helmet', 'vest', 'mask'] if req_cfg.get(k)]
+    state['required'] = required_items
+    if not state.get('items'):
+        state['items'] = {k: 'pending' for k in required_items}
+
     state['hardware'] = hardware.status()
     state['employee'] = recorder.current()
     pass_mode = current_settings.get('kiosk_pass_history_mode', 'latest')
@@ -1677,8 +1686,22 @@ def start_caddy_proxy():
         caddyfile_path = os.path.join(root_dir, "Caddyfile")
         caddy_exe = os.path.join(root_dir, "caddy.exe")
         
-        # Check if caddy.exe exists in root, otherwise fallback to system PATH
+        # Check if caddy.exe exists in root, otherwise check system PATH, or auto-download
         exe_to_run = caddy_exe if os.path.exists(caddy_exe) else "caddy"
+        import shutil
+        if not os.path.exists(caddy_exe) and not shutil.which("caddy"):
+            print("[*] caddy.exe not found. Downloading Caddy for Windows (64-bit)...")
+            try:
+                import urllib.request
+                caddy_url = "https://caddyserver.com/api/download?os=windows&arch=amd64"
+                urllib.request.urlretrieve(caddy_url, caddy_exe)
+                if os.path.exists(caddy_exe) and os.path.getsize(caddy_exe) > 1000000:
+                    print("[+] Caddy downloaded successfully!")
+                    exe_to_run = caddy_exe
+                else:
+                    print("[-] Downloaded file is invalid.")
+            except Exception as dl_err:
+                print(f"[-] Could not auto-download Caddy: {dl_err}")
         
         # ตรวจสอบและตั้งค่า hosts + trust ให้อัตโนมัติถ้ายังไม่เคยตั้ง
         ensure_hosts_and_trust(root_dir, exe_to_run)

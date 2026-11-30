@@ -856,7 +856,7 @@
             </div>
 
             <!-- หน้ากากอนามัย (แสดงเฉพาะเมื่อระบบเปิดใช้งาน mask) -->
-            <div class="check-item" id="itemMask" data-status="pending" style="display: none;">
+            <div class="check-item" id="itemMask" data-status="pending" style="display: {{ 'flex' if mask_required else 'none' }};">
               <div class="check-item-info">
                 <div class="check-item-icon">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">

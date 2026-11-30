@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PPE Kiosk Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-black: #000000;
+    --bg-panel: #0d1117;
+    --border-color: #21262d;
+    --text-white: #ffffff;
+    --text-gray: #8b949e;
+    --text-darkgray: #484f58;
+
+    /* Status Colors - Clean & Direct */
+    --status-pending: #8b949e;
+    --status-ok: #2ea043;
+    --status-missing: #da3633;
+
+    --font-sans: "Inter", "IBM Plex Sans Thai", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background-color: var(--bg-black);
+    color: var(--text-white);
+    font-family: var(--font-sans);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* Fullscreen Split Layout (No Navbar) */
+  .kiosk-container {
+    display: grid;
+    grid-template-columns: 1fr 430px;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* Left: Camera Feed Section (ใหญ่เต็มตา มีขอบมนพอดี ไม่ล้น) */
+  .camera-section {
+    position: relative;
+    background: #000000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.25rem;
+    height: 100vh;
+    box-sizing: border-box;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .camera-card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: #05070a;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+  .camera-feed {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  
+  /* Minimal Corner Marks on Camera */
+  .camera-crosshair {
+    position: absolute;
+    width: 320px;
+    height: 480px;
+    border: 1px dashed rgba(255, 255, 255, 0.18);
+    pointer-events: none;
+    border-radius: 12px;
+  }
+
+  /* Right: Info & Status Sidebar */
+  .sidebar {
+    background: var(--bg-panel);
+    border-left: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    padding: 2.5rem 2.25rem;
+    height: 100vh;
+    box-sizing: border-box;
+    position: relative;
+  }
+
+  /* Center Container for Step 1 (หน้าแรก: จัดกึ่งกลางแนวตั้งเป๊ะๆ) */
+  .standby-center-view {
+    margin: auto 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    width: 100%;
+  }
+  .standby-title {
+    font-size: 2.75rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text-white);
+    margin-bottom: 0.75rem;
+  }
+  .standby-sub {
+    font-size: 1.1rem;
+    color: var(--text-gray);
+    line-height: 1.5;
+    margin-bottom: 2.5rem;
+    max-width: 320px;
+  }
+  .standby-btn {
+    position: relative;
+    width: 100%;
+    max-width: 320px;
+    padding: 1.25rem 1.75rem;
+    background: linear-gradient(180deg, #2ea043 0%, #238636 100%);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 12px;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    box-shadow: 
+      0 0 0 1px rgba(0, 0, 0, 0.4),
+      0 8px 24px rgba(35, 134, 54, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    overflow: hidden;
+    transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+    animation: buttonRadar 3s infinite ease-out;
+  }
+
+  /* Shimmer sweep แสงพาดผ่านปุ่มเนียนๆ ทุก 4 วินาที */
+  .standby-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -120%;
+    width: 80%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    transform: skewX(-20deg);
+    animation: btnShimmer 4s infinite cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+  }
+
+  /* Pulse Ring ระบายแสงเบาๆ เรียกร้องให้กดอย่างสุขุม */
+  @keyframes buttonRadar {
+    0% {
+      box-shadow: 
+        0 0 0 0 rgba(46, 160, 67, 0.5),
+        0 8px 24px rgba(35, 134, 54, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    60% {
+      box-shadow: 
+        0 0 0 12px rgba(46, 160, 67, 0),
+        0 8px 24px rgba(35, 134, 54, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    100% {
+      box-shadow: 
+        0 0 0 0 rgba(46, 160, 67, 0),
+        0 8px 24px rgba(35, 134, 54, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+  }
+
+  @keyframes btnShimmer {
+    0% { left: -120%; }
+    30% { left: 160%; }
+    100% { left: 160%; }
+  }
+
+  .standby-btn:hover {
+    background: linear-gradient(180deg, #34b34c 0%, #29933d 100%);
+    transform: translateY(-2px);
+    box-shadow: 
+      0 0 0 1px rgba(0, 0, 0, 0.4),
+      0 12px 28px rgba(35, 134, 54, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+
+  .standby-btn:active {
+    transform: translateY(1px);
+    box-shadow: 
+      0 0 0 1px rgba(0, 0, 0, 0.4),
+      0 4px 12px rgba(35, 134, 54, 0.3),
+      inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  }
+
+  .standby-btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .standby-btn:hover .standby-btn-icon {
+    transform: translateX(4px);
+  }
+
+  /* Container for Active Inspection Steps (สเต็ป 2, 3, 4) */
+  .inspection-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    justify-content: space-between;
+  }
+
+  /* Top: Employee Profile */
+  .employee-block {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+    flex-shrink: 0;
+  }
+  .employee-avatar {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-gray);
+    flex-shrink: 0;
+  }
+  .employee-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 6px;
+  }
+  .employee-avatar svg {
+    width: 28px;
+    height: 28px;
+  }
+  .employee-details .name {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text-white);
+    margin-bottom: 0.1rem;
+  }
+  .employee-details .id {
+    font-size: 0.8rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--text-gray);
+  }
+
+  /* Center: Verdict Status */
+  .verdict-block {
+    margin: 1.25rem 0;
+    flex-shrink: 0;
+  }
+  .verdict-main {
+    font-size: 2.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    margin-bottom: 0.5rem;
+    transition: color 0.25s ease;
+  }
+  .verdict-sub {
+    font-size: 0.9rem;
+    color: var(--text-gray);
+    line-height: 1.4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.6rem;
+  }
+  .verdict-sub span.timer-hint {
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    font-size: 0.8rem;
+    color: #e3b341;
+    font-weight: 600;
+  }
+
+  /* Minimal Inspection Hardware Progress Bar (แถบเวลาสแกน 4 วินาที คม บาง สมูทมาก) */
+  .inspection-progress-track {
+    width: 100%;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 9999px;
+    overflow: hidden;
+    position: relative;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .inspection-progress-track.active {
+    opacity: 1;
+  }
+  .inspection-progress-bar {
+    width: 0%;
+    height: 100%;
+    background: #e3b341;
+    box-shadow: 0 0 8px rgba(227, 179, 65, 0.6);
+    border-radius: 9999px;
+    will-change: width;
+  }
+
+  /* PPE Checklist (Cards with SVG Icons & Status Text) */
+  .checklist-section {
+    margin: 0.25rem 0 auto;
+    flex-shrink: 0;
+  }
+  .checklist-header {
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .checklist-title-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .checklist-title-icon {
+    width: 18px;
+    height: 18px;
+    color: #58a6ff;
+  }
+  .checklist-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: #ffffff;
+  }
+  .checklist-badge {
+    font-size: 0.7rem;
+    font-weight: 600;
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    letter-spacing: 0.05em;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    background: rgba(88, 166, 255, 0.12);
+    border: 1px solid rgba(88, 166, 255, 0.3);
+    color: #58a6ff;
+    text-transform: uppercase;
+  }
+  .checklist-items {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .check-item {
+    background: #161b22;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: border-color 0.2s, background-color 0.2s;
+  }
+  .check-item-info {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .check-item-icon {
+    width: 28px;
+    height: 28px;
+    color: var(--text-gray);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .check-item-icon svg {
+    width: 22px;
+    height: 22px;
+  }
+  .check-item-name {
+    font-size: 0.95rem;
+    font-weight: 500;
+  }
+
+  /* Status Tag (NO EMOJIS) */
+  .check-item-status {
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.3rem 0.65rem;
+    border-radius: 4px;
+    border: 1px solid var(--border-color);
+    background: #0d1117;
+    color: #c9d1d9;
+  }
+
+  /* State: Scanning (กำลังวิเคราะห์อุปกรณ์) */
+  .check-item[data-status="scanning"] {
+    border-color: rgba(227, 179, 65, 0.45);
+    background: rgba(227, 179, 65, 0.05);
+  }
+  .check-item[data-status="scanning"] .check-item-icon {
+    color: #e3b341;
+  }
+  .check-item[data-status="scanning"] .check-item-status {
+    border-color: #e3b341;
+    color: #e3b341;
+    background: rgba(227, 179, 65, 0.12);
+  }
+
+  /* State: OK */
+  .check-item[data-status="ok"] {
+    border-color: rgba(46, 160, 67, 0.5);
+    background: rgba(46, 160, 67, 0.06);
+  }
+  .check-item[data-status="ok"] .check-item-icon {
+    color: var(--status-ok);
+  }
+  .check-item[data-status="ok"] .check-item-status {
+    border-color: var(--status-ok);
+    color: var(--status-ok);
+    background: rgba(46, 160, 67, 0.12);
+  }
+
+  /* State: Missing */
+  .check-item[data-status="missing"] {
+    border-color: rgba(218, 54, 51, 0.5);
+    background: rgba(218, 54, 51, 0.06);
+  }
+  .check-item[data-status="missing"] .check-item-icon {
+    color: var(--status-missing);
+  }
+  .check-item[data-status="missing"] .check-item-status {
+    border-color: var(--status-missing);
+    color: var(--status-missing);
+    background: rgba(218, 54, 51, 0.12);
+  }
+
+  /* Bottom Manual Input Group */
+  .manual-input-section {
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border-color);
+  }
+
+  /* Center Large Countdown HUD (Professional Minimalist Hardware HUD) */
+  .countdown-overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at center, rgba(13, 17, 23, 0.45) 0%, rgba(0, 0, 0, 0.8) 100%);
+    backdrop-filter: blur(8px);
+    z-index: 50;
+    pointer-events: none;
+  }
+  .countdown-dial {
+    position: relative;
+    width: 220px;
+    height: 220px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(13, 17, 23, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 
+      0 20px 50px rgba(0, 0, 0, 0.7),
+      inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  }
+  /* Minimal High-Precision SVG Progress Dial */
+  .countdown-svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+  /* รางเส้นวงกลมพื้นหลัง (Track) */
+  .countdown-svg-track {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.08);
+    stroke-width: 4;
+  }
+  /* เส้น Progress ความคืบหน้า (Active Progress) */
+  .countdown-svg-circle {
+    fill: none;
+    stroke: #2ea043;
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-dasharray: 628; /* 2 * PI * 100 */
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 0.95s cubic-bezier(0.4, 0, 0.2, 1);
+    filter: drop-shadow(0 0 6px rgba(46, 160, 67, 0.6));
+  }
+  .countdown-big-num {
+    font-size: 6.5rem;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, "SF Pro Display", sans-serif;
+    line-height: 0.95;
+    color: #ffffff;
+    letter-spacing: -0.05em;
+    margin-top: 0.2rem;
+    transition: transform 0.15s ease-out;
+  }
+  .countdown-unit {
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    letter-spacing: 0.18em;
+    color: var(--text-gray);
+    text-transform: uppercase;
+    margin-top: 0.25rem;
+  }
+
+
+  .qr-scanner-frame {
+    position: absolute;
+    width: 260px;
+    height: 260px;
+    border: 2px dashed rgba(255, 255, 255, 0.45);
+    border-radius: 16px;
+    box-shadow: 0 0 0 4000px rgba(0, 0, 0, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    transition: border-color 0.25s, transform 0.2s, box-shadow 0.25s;
+  }
+
+  /* Scan laser: เส้นแสงเลเซอร์สแกนกวาดขึ้นลงเบาๆ นุ่มนวล */
+  .qr-scanner-laser {
+    position: absolute;
+    top: 5%;
+    left: 8%;
+    right: 8%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #58a6ff, transparent);
+    box-shadow: 0 0 8px #58a6ff;
+    animation: qrScanSweep 2s ease-in-out infinite alternate;
+    pointer-events: none;
+  }
+  @keyframes qrScanSweep {
+    0% { top: 5%; opacity: 0.2; }
+    50% { opacity: 0.85; }
+    100% { top: 92%; opacity: 0.2; }
+  }
+
+  /* State: Scanning Error (ไม่พบพนักงาน / สแกนไม่ผ่าน: สั่นและเปลี่ยนกรอบเป็นสีแดง) */
+  .qr-scanner-frame.scan-error {
+    border-color: #da3633 !important;
+    animation: qrFrameShake 0.4s ease-in-out;
+  }
+  .qr-scanner-frame.scan-error .qr-scanner-laser {
+    background: linear-gradient(90deg, transparent, #da3633, transparent);
+    box-shadow: 0 0 8px #da3633;
+  }
+  .qr-scanner-frame.scan-error .qr-scanner-label {
+    background: rgba(218, 54, 51, 0.95);
+    border-color: #f85149;
+    color: #ffffff;
+    box-shadow: 0 4px 16px rgba(218, 54, 51, 0.5);
+  }
+
+  /* State: Scanning Success (พบพนักงาน: กรอบเป็นสีเขียว) */
+  .qr-scanner-frame.scan-success {
+    border-color: #2ea043 !important;
+    transform: scale(1.02);
+  }
+  .qr-scanner-frame.scan-success .qr-scanner-laser {
+    background: linear-gradient(90deg, transparent, #2ea043, transparent);
+    box-shadow: 0 0 10px #2ea043;
+  }
+  .qr-scanner-frame.scan-success .qr-scanner-label {
+    background: rgba(46, 160, 67, 0.95);
+    border-color: #3fb950;
+    color: #ffffff;
+  }
+
+  @keyframes qrFrameShake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-8px); }
+    40%, 80% { transform: translateX(8px); }
+  }
+
+  /* ข้อความคำแนะนำ: อยู่นอกกรอบด้านล่าง ไม่บังพื้นที่สแกน */
+  .qr-scanner-label {
+    position: absolute;
+    top: calc(100% + 1.25rem);
+    background: rgba(13, 17, 23, 0.9);
+    border: 1px solid var(--border-color);
+    padding: 0.55rem 1.2rem;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    color: #ffffff;
+    font-weight: 500;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: all 0.25s ease;
+  }
+
+  /* Big Action Button (Step 1) */
+  .start-btn {
+    width: 100%;
+    padding: 1.15rem;
+    background: #238636;
+    border: 1px solid rgba(240, 246, 252, 0.1);
+    border-radius: 8px;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 1.25rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(35, 134, 54, 0.35);
+    transition: background-color 0.2s, transform 0.1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+  }
+  .start-btn:hover {
+    background: #2ea043;
+    transform: translateY(-1px);
+  }
+  .start-btn:active {
+    transform: translateY(1px);
+  }
+
+  /* Step 1: Ready Guide (ขั้นตอนการใช้งานก่อนกดเริ่ม) */
+  .ready-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin: 1.5rem 0 auto;
+  }
+  .ready-step-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    background: #161b22;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 0.9rem 1.1rem;
+  }
+  .step-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #21262d;
+    color: #58a6ff;
+    font-weight: 700;
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .step-text {
+    font-size: 0.95rem;
+    color: var(--text-white);
+    font-weight: 500;
+  }
+
+  /* OPTION 1: Floating Bottom-Left on Camera */
+  .last-pass-opt1 {
+    position: absolute;
+    bottom: 2rem;
+    left: 2rem;
+    background: rgba(13, 17, 23, 0.85);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border-color);
+    border-radius: 30px;
+    padding: 0.45rem 1rem 0.45rem 0.5rem;
+    display: none;
+    align-items: center;
+    gap: 0.75rem;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+  }
+  .opt1-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1.5px solid var(--status-ok);
+  }
+  .opt1-info {
+    font-size: 0.85rem;
+  }
+  .opt1-info b {
+    color: var(--text-white);
+    font-weight: 600;
+    margin-right: 0.4rem;
+  }
+  .opt1-info span {
+    color: var(--text-gray);
+    font-size: 0.75rem;
+  }
+
+  /* OPTION 2: Sidebar Compact Card */
+  .last-pass-opt2 {
+    background: #161b22;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 0.65rem 0.85rem;
+    display: none;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.85rem;
+    cursor: pointer;
+  }
+  .opt2-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
+    object-fit: cover;
+    border: 1px solid var(--border-color);
+  }
+  .opt2-label {
+    font-size: 0.7rem;
+    color: var(--status-ok);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .opt2-name {
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--text-white);
+  }
+  .opt2-time {
+    font-size: 0.75rem;
+    color: var(--text-gray);
+    margin-left: auto;
+  }
+
+  /* OPTION 3: Top-Right Camera Banner (Notification style) */
+  .last-pass-opt3 {
+    position: absolute;
+    top: 2rem;
+    right: 2rem;
+    background: rgba(13, 17, 23, 0.9);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--status-ok);
+    border-radius: 8px;
+    padding: 0.6rem 1rem;
+    display: none;
+    align-items: center;
+    gap: 0.85rem;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  }
+  .opt3-text {
+    font-size: 0.85rem;
+  }
+  .opt3-text span {
+    display: block;
+    font-size: 0.725rem;
+    color: var(--text-gray);
+  }
+
+  /* OPTION 4: Slim Vertical Strip (Middle Column) */
+  .last-pass-opt4 {
+    width: 130px;
+    background: #090d13;
+    border-left: 1px solid var(--border-color);
+    display: none;
+    flex-direction: column;
+    padding: 1.25rem 0.75rem;
+    gap: 0.85rem;
+    box-sizing: border-box;
+    flex-shrink: 0;
+  }
+  .opt4-header {
+    font-size: 0.725rem;
+    font-weight: 600;
+    color: var(--text-gray);
+    text-align: center;
+  }
+  .opt4-item {
+    background: #161b22;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0.5rem;
+    text-align: center;
+    cursor: pointer;
+  }
+  .opt4-item img {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    margin-bottom: 0.35rem;
+    object-fit: cover;
+  }
+  .opt4-name {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .opt4-time {
+    font-size: 0.68rem;
+    color: var(--status-ok);
+  }
+  .manual-input-label {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--text-gray);
+    margin-bottom: 0.5rem;
+  }
+  .manual-input-group {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .manual-input {
+    flex: 1;
+    background: #161b22;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0.7rem 0.85rem;
+    font-family: inherit;
+    font-size: 0.95rem;
+    color: var(--text-white);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .manual-input:focus {
+    border-color: #58a6ff;
+  }
+  .manual-input::placeholder {
+    color: var(--text-darkgray);
+  }
+  .manual-btn {
+    background: #238636;
+    border: 1px solid rgba(240, 246, 252, 0.1);
+    border-radius: 6px;
+    padding: 0 1.25rem;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #ffffff;
+    cursor: pointer;
+    transition: background-color 0.2s;
+  }
+  .manual-btn:hover {
+    background: #2ea043;
+  }
+
+  /* Subtle Controls for Testing */
+  .dev-switcher {
+    position: fixed;
+    top: 1rem;
+    left: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: rgba(13, 17, 23, 0.9);
+    border: 1px solid var(--border-color);
+    padding: 0.35rem 0.6rem;
+    border-radius: 8px;
+    z-index: 9999;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  }
+  .dev-switcher span {
+    font-size: 0.75rem;
+    color: var(--text-gray);
+    font-weight: 600;
+    margin-right: 0.25rem;
+  }
+  .dev-btn {
+    background: #21262d;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #c9d1d9;
+    padding: 0.25rem 0.6rem;
+    border-radius: 5px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+  .dev-btn:hover, .dev-btn.active {
+    background: #238636;
+    color: #ffffff;
+    border-color: #2ea043;
+  }
+
+  /* ========================================================= */
+  /* VARIATION 1: Industrial Hardware Switch (Heavy Terminal)  */
+  /* ========================================================= */
+  .var1-btn-frame {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 340px;
+    background: #11161d;
+    border: 2px solid #30363d;
+    border-radius: 16px;
+    padding: 1.25rem;
+    box-shadow: 
+      0 12px 32px rgba(0, 0, 0, 0.6),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .var1-terminal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin-bottom: 1rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid #21262d;
+  }
+  .var1-terminal-title {
+    font-size: 0.725rem;
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    color: var(--text-gray);
+    letter-spacing: 0.08em;
+  }
+  .var1-led-status {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.725rem;
+    color: #2ea043;
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    font-weight: 600;
+  }
+  .var1-led-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #2ea043;
+    box-shadow: 0 0 8px #2ea043;
+    animation: ledBlink 1.5s infinite ease-in-out;
+  }
+  @keyframes ledBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+  .var1-btn {
+    width: 100%;
+    padding: 1.25rem 1rem;
+    background: #238636;
+    border: 2px solid #2ea043;
+    border-bottom: 5px solid #196127;
+    border-radius: 10px;
+    color: #ffffff;
+    font-family: inherit;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(35, 134, 54, 0.4);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    transition: all 0.1s ease;
+  }
+  .var1-btn:active {
+    border-bottom-width: 2px;
+    transform: translateY(3px);
+    box-shadow: 0 2px 8px rgba(35, 134, 54, 0.25);
+  }
+  .var1-btn-top {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .var1-btn-sub {
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.75);
+    font-family: ui-monospace, monospace;
+    letter-spacing: 0.05em;
+  }
+
+  /* ========================================================= */
+  /* VARIATION 2: React Bits Magnet + Specular Glass Glow      */
+  /* ========================================================= */
+  .var2-wrapper {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
+  .var2-btn {
+    position: relative;
+    width: 100%;
+    max-width: 320px;
+    padding: 1.25rem 2rem;
+    background: rgba(22, 27, 34, 0.85);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 9999px;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 1.2rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.85rem;
+    box-shadow: 
+      0 10px 30px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    overflow: hidden;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.1s ease;
+  }
+  /* Specular Highlight ตาม Mouse (นิ่ง อยู่กับที่ ไม่ขยับปุ่ม) */
+  .var2-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      circle at var(--spec-x, 50%) var(--spec-y, 50%),
+      rgba(46, 160, 67, 0.45) 0%,
+      transparent 65%
+    );
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    pointer-events: none;
+  }
+  .var2-btn:hover::before {
+    opacity: 1;
+  }
+  .var2-btn:hover {
+    border-color: rgba(46, 160, 67, 0.7);
+    box-shadow: 
+      0 12px 36px rgba(46, 160, 67, 0.25),
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  .var2-btn:active {
+    transform: scale(0.98);
+  }
+  .var2-btn-arrow {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #238636;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(35, 134, 54, 0.4);
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s;
+  }
+  .var2-btn:hover .var2-btn-arrow {
+    background: #2ea043;
+    transform: translateX(4px);
+  }
+
+  /* ========================================================= */
+  /* VARIATION 3: Hero Safety Silhouette + Full Standby Portal */
+  /* ========================================================= */
+  .var3-container {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 340px;
+  }
+  .var3-silhouette-card {
+    position: relative;
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(46, 160, 67, 0.15) 0%, transparent 70%);
+    border: 1px solid rgba(46, 160, 67, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 0 30px rgba(46, 160, 67, 0.15);
+  }
+  .var3-silhouette-card svg {
+    width: 58px;
+    height: 58px;
+    color: #2ea043;
+  }
+  .var3-pulse-ring {
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(46, 160, 67, 0.3);
+    animation: portalPulse 2.5s infinite ease-out;
+  }
+  @keyframes portalPulse {
+    0% { transform: scale(0.95); opacity: 0.8; }
+    50% { transform: scale(1.12); opacity: 0; }
+    100% { transform: scale(0.95); opacity: 0; }
+  }
+  .var3-badge-list {
+    display: flex;
+    gap: 0.6rem;
+    margin-bottom: 2rem;
+  }
+  .var3-badge-pill {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: #161b22;
+    border: 1px solid #30363d;
+    padding: 0.3rem 0.65rem;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    color: var(--text-gray);
+  }
+  .var3-badge-pill svg {
+    width: 14px;
+    height: 14px;
+    color: #58a6ff;
+  }
+  .var3-btn {
+    width: 100%;
+    padding: 1.25rem;
+    background: #238636;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 12px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 1.25rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 6px 24px rgba(35, 134, 54, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    transition: transform 0.15s, background-color 0.2s;
+  }
+  .var3-btn:hover {
+    background: #2ea043;
+    transform: translateY(-2px);
+    box-shadow: 0 10px 30px rgba(35, 134, 54, 0.55);
+  }
+</style>
+</head>
+<body>
+
+  <!-- Fullscreen Kiosk (No Navbar) -->
+  <div class="kiosk-container">
+
+    <!-- Camera Feed Area -->
+    <div class="camera-section">
+      <div class="camera-card">
+        <img src="/video_feed?clean=1" class="camera-feed" alt="Camera Feed" onerror="this.style.opacity='0.1'">
+        <!-- กรอบสแกน QR Code (มีเส้นสแกนเลเซอร์ + สั่นเตือนสีแดงเมื่อไม่พบข้อมูล) -->
+        <div class="qr-scanner-frame" id="qrScannerFrame">
+          <div class="qr-scanner-laser"></div>
+          <div class="qr-scanner-label" id="qrScannerLabel">ถือบัตรให้อยู่ในระยะกล้อง</div>
+        </div>
+
+        <!-- Center Countdown Overlay (ตัวเลข 5 วินาที กลางจอ เพียวๆ คลีน มินิมอล ไม่มีป้ายรกรุงรัง) -->
+        <div class="countdown-overlay" id="countdownOverlay">
+          <div class="countdown-dial">
+            <svg class="countdown-svg" viewBox="0 0 220 220">
+              <circle class="countdown-svg-track" cx="110" cy="110" r="100"></circle>
+              <circle class="countdown-svg-circle" id="countdownCircle" cx="110" cy="110" r="100"></circle>
+            </svg>
+            <div class="countdown-big-num" id="countdownNumber">5</div>
+            <div class="countdown-unit">SEC</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- OPTION 1: Floating Bottom-Left Pill on Camera -->
+      <div class="last-pass-opt1" id="lpOpt1">
+        <img class="opt1-avatar" src="/api/check_image/3.jpg" alt="User" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%238b949e\' stroke-width=\'2\'><circle cx=\'12\' cy=\'7\' r=\'4\'/><path d=\'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\'/></svg>'">
+        <div class="opt1-info">
+          <b>นายนราธิป จันทพันธุ์</b>
+          <span>ผ่านเมื่อ 16:27 น.</span>
+        </div>
+      </div>
+
+      <!-- OPTION 3: Floating Top-Right Notification Banner on Camera -->
+      <div class="last-pass-opt3" id="lpOpt3">
+        <div class="opt3-text">
+          <b>นายนราธิป จันทพันธุ์ (ID: 1001)</b>
+          <span>ตรวจผ่านสมบูรณ์ · 16:27 น.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPTION 4: Slim Vertical Strip (Middle Column) -->
+    <div class="last-pass-opt4" id="lpOpt4">
+      <div class="opt4-header">ผ่านล่าสุด</div>
+      <div class="opt4-item">
+        <img src="/api/check_image/3.jpg" alt="User" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%238b949e\' stroke-width=\'2\'><circle cx=\'12\' cy=\'7\' r=\'4\'/><path d=\'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\'/></svg>'">
+        <div class="opt4-name">นายนราธิป</div>
+        <div class="opt4-time">16:27 น.</div>
+      </div>
+    </div>
+
+    <!-- Right Information Panel -->
+    <div class="sidebar">
+      
+      <!-- หน้าแรก (Standby View): Clean Industrial Glass Capsule (Style 2 - Static) -->
+      <div class="standby-center-view" id="standbyView">
+        <div class="standby-title">จุดตรวจ PPE</div>
+        <div class="standby-sub">ตรวจสอบอุปกรณ์ความปลอดภัยส่วนบุคคลก่อนเข้าพื้นที่ปฏิบัติงาน</div>
+
+        <!-- ปุ่มทรงแคปซูลผิวกระจกพรีเมียม (นิ่ง อยู่กับที่ มีแสงสะท้อนตามเมาส์) -->
+        <div class="var2-wrapper">
+          <button class="var2-btn" id="magnetBtn" onclick="goToStep('badge')">
+            <span>เริ่มตรวจ PPE</span>
+            <span class="var2-btn-arrow">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- หน้าระหว่างตรวจ (Inspection View): Clean, Serious, Industrial แท้ๆ -->
+      <div class="inspection-view" id="inspectionView" style="display: none;">
+        
+        <!-- Employee Profile Header -->
+        <div class="employee-block" id="empBlock">
+          <div class="employee-avatar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </div>
+          <div class="employee-details">
+            <div class="name" id="empName">กำลังระบุตัวตน...</div>
+            <div class="id" id="empCode">ID: ----</div>
+          </div>
+        </div>
+
+        <!-- Verdict Main Text & Smooth Inspection Progress -->
+        <div class="verdict-block">
+          <div class="verdict-main" id="verdictText">สแกนบัตรพนักงาน</div>
+          <div class="inspection-progress-track" id="inspectionProgressTrack">
+            <div class="inspection-progress-bar" id="inspectionProgressBar"></div>
+          </div>
+        </div>
+
+        <!-- PPE Checklist: แสดงสถานะรอตรวจสุขุม นิ่งๆ ไม่รกตา -->
+        <div class="checklist-section" id="checklistSection">
+          <div class="checklist-header">
+            <div class="checklist-title-group">
+              <svg class="checklist-title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+              <div class="checklist-title">อุปกรณ์ความปลอดภัยที่ต้องสวมใส่</div>
+            </div>
+          </div>
+          <div class="checklist-items">
+            
+            <!-- หมวกนิรภัย -->
+            <div class="check-item" id="itemHelmet" data-status="pending">
+              <div class="check-item-info">
+                <div class="check-item-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 15.5C4 9.5 7.5 5 12 5C16.5 5 20 9.5 20 15.5"></path>
+                    <path d="M2.5 16.5C7.5 15.2 16.5 15.2 21.5 16.5C22 16.7 22 17.5 21 17.8C17 19 7 19 3 17.8C2 17.5 2 16.7 2.5 16.5Z" fill="currentColor" fill-opacity="0.12"></path>
+                    <path d="M12 5V11"></path>
+                    <path d="M9.5 7.5C10.2 6.5 11 6 12 6C13 6 13.8 6.5 14.5 7.5"></path>
+                  </svg>
+                </div>
+                <div class="check-item-name">หมวกนิรภัย</div>
+              </div>
+              <div class="check-item-status" id="statusHelmet">รอตรวจ</div>
+            </div>
+
+            <!-- เสื้อสะท้อนแสง -->
+            <div class="check-item" id="itemVest" data-status="pending">
+              <div class="check-item-info">
+                <div class="check-item-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M7 4L10 9H14L17 4L20 6.5L18.5 19.5C18.5 20 18 20.5 17.5 20.5H6.5C6 20.5 5.5 20 5.5 19.5L4 6.5L7 4Z"></path>
+                    <path d="M12 9V20.5"></path>
+                    <path d="M5 13.5H19"></path>
+                    <path d="M5.5 17H18.5"></path>
+                    <path d="M9 6.5V13.5"></path>
+                    <path d="M15 6.5V13.5"></path>
+                  </svg>
+                </div>
+                <div class="check-item-name">เสื้อสะท้อนแสง</div>
+              </div>
+              <div class="check-item-status" id="statusVest">รอตรวจ</div>
+            </div>
+
+            <!-- หน้ากากอนามัย -->
+            <div class="check-item" id="itemMask" data-status="pending" style="display: none;">
+              <div class="check-item-info">
+                <div class="check-item-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 8.5C6 7.5 7 7 8 7H16C17 7 18 7.5 18 8.5V15.5C18 16.5 17 17 16 17H8C7 17 6 16.5 6 15.5V8.5Z"></path>
+                    <path d="M6 10.5H18"></path>
+                    <path d="M6 13.5H18"></path>
+                    <path d="M6 9.5C3.5 10 2.5 11 2.5 12C2.5 13 3.5 14 6 14.5"></path>
+                    <path d="M18 9.5C20.5 10 21.5 11 21.5 12C21.5 13 20.5 14 18 14.5"></path>
+                  </svg>
+                </div>
+                <div class="check-item-name">หน้ากากอนามัย</div>
+              </div>
+              <div class="check-item-status" id="statusMask">รอตรวจ</div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- แถบกรอกรหัสพนักงานแบบ Industrial Minimal (1 บรรทัด เรียบคม) -->
+        <div class="manual-input-section" id="badgeInputSection">
+          <div class="manual-input-label">หรือ กรอกรหัสพนักงาน</div>
+          <div class="manual-input-group">
+            <input type="text" class="manual-input" id="manualEmpInput" placeholder="พิมพ์รหัสพนักงาน..." autocomplete="off">
+            <button class="manual-btn" type="button" onclick="submitEmpCode()">ยืนยัน</button>
+          </div>
+        </div>
+
+      </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    let showMask = false;
+    let currentStep = 'ready'; // ready -> badge -> checking -> pass/fail
+
+    function toggleMask() {
+      showMask = !showMask;
+      document.getElementById('itemMask').style.display = showMask ? 'flex' : 'none';
+    }
+
+    function switchLastPass(opt) {
+      document.getElementById('lpOpt1').style.display = (opt === 1) ? 'flex' : 'none';
+      document.getElementById('lpOpt2').style.display = (opt === 2) ? 'flex' : 'none';
+      document.getElementById('lpOpt3').style.display = (opt === 3) ? 'flex' : 'none';
+      document.getElementById('lpOpt4').style.display = (opt === 4) ? 'flex' : 'none';
+    }
+
+    // ฟังก์ชันเปลี่ยนหน้าตาม Flow ผู้ใช้งานจริง
+    function goToStep(step) {
+      currentStep = step;
+      const standbyView = document.getElementById('standbyView');
+      const inspectionView = document.getElementById('inspectionView');
+      const qrScanner = document.getElementById('qrScannerFrame');
+      const empBlock = document.getElementById('empBlock');
+      const vText = document.getElementById('verdictText');
+      const vDetail = document.getElementById('verdictDetail');
+
+      if (step === 'ready') {
+        // หน้าแรก: มีแค่หัวข้อ + คำโปรย + ปุ่ม อยู่กึ่งกลางแนวตั้งเป๊ะๆ
+        standbyView.style.display = 'flex';
+        inspectionView.style.display = 'none';
+        qrScanner.style.display = 'none';
+        applyState('ready'); // รีเซ็ต checklist ทั้งหมดกลับเป็น 'รอตรวจ' ทันที
+      } else if (step === 'badge') {
+        // หน้าสอง: สแกนบัตรพนักงาน (แสดง Checklist รอตรวจ พร้อมช่องพิมพ์รหัส 1 บรรทัดคมๆ ด้านล่าง)
+        standbyView.style.display = 'none';
+        inspectionView.style.display = 'flex';
+        qrScanner.style.display = 'flex';
+
+        empBlock.style.display = 'none';
+        vText.innerText = 'สแกนบัตรพนักงาน';
+        vText.style.color = '#58a6ff';
+        
+        applyState('ready'); // รีเซ็ต checklist เป็น 'รอตรวจ' สะอาด 100%
+        const inputEl = document.getElementById('manualEmpInput');
+        if (inputEl) {
+          inputEl.value = '';
+          setTimeout(() => inputEl.focus(), 100);
+        }
+      }
+    }
+
+    // Action เมื่อสแกนติด แต่ไม่พบรหัสพนักงานในระบบ (กรอบสั่นสีแดง + เตือนชัดเจน)
+    function triggerQrScanError(msg = 'ไม่พบรหัสพนักงานนี้ในระบบ') {
+      const frame = document.getElementById('qrScannerFrame');
+      const label = document.getElementById('qrScannerLabel');
+      if (!frame || !label) return;
+
+      frame.classList.remove('scan-error', 'scan-success');
+      void frame.offsetWidth; // trigger reflow
+      frame.classList.add('scan-error');
+      label.innerText = msg;
+
+      // ค้างเตือน 2.5 วินาที แล้วกลับสู่สถานะสแกนปกติ
+      setTimeout(() => {
+        frame.classList.remove('scan-error');
+        label.innerText = 'ถือบัตรให้อยู่ในระยะกล้อง';
+      }, 2500);
+    }
+
+    // Action เมื่อสแกนติด และพบพนักงาน (กรอบเขียว นิ่ง แล้วเข้าสู่นับถอยหลัง)
+    function triggerQrScanSuccess(empName, empCode) {
+      const frame = document.getElementById('qrScannerFrame');
+      const label = document.getElementById('qrScannerLabel');
+      if (!frame || !label) return;
+
+      frame.classList.remove('scan-error');
+      frame.classList.add('scan-success');
+      label.innerText = '✓ พบข้อมูลพนักงาน';
+
+      setTimeout(() => {
+        submitEmpCode(empCode, empName);
+      }, 600);
+    }
+
+    function submitEmpCode(customCode, customName) {
+      const inputEl = document.getElementById('manualEmpInput');
+      const code = customCode || (inputEl ? inputEl.value.trim() : '') || '1001';
+      
+      // ตัวอย่างจำลอง: ถ้ารหัสเป็น '9999' หรือ 'error' ให้ทดสอบแสดง Error กรอบสั่นสีแดง
+      if (code === '9999' || code.toLowerCase() === 'error') {
+        triggerQrScanError('ไม่พบรหัส ' + code + ' ในระบบ');
+        return;
+      }
+
+      document.getElementById('empCode').innerText = 'ID: ' + code;
+      document.getElementById('empName').innerText = customName || 'นาย วิศวกร ปลอดภัย';
+      
+      // ปิดกรอบ QR
+      const frame = document.getElementById('qrScannerFrame');
+      frame.style.display = 'none';
+      frame.classList.remove('scan-error', 'scan-success');
+      document.getElementById('empBlock').style.display = 'flex';
+      
+      // เปิด Countdown Overlay กลางจอแบบชัดเจน (5 วินาที)
+      const overlay = document.getElementById('countdownOverlay');
+      const cdNum = document.getElementById('countdownNumber');
+      const circle = document.getElementById('countdownCircle');
+      overlay.style.display = 'flex';
+      
+      const totalSeconds = 5;
+      let count = totalSeconds;
+      cdNum.innerText = count;
+
+      const circleCircumference = 628; // 2 * PI * 100
+      circle.style.strokeDashoffset = '0';
+      
+      const countdownInterval = setInterval(() => {
+        count--;
+        if (count > 0) {
+          cdNum.innerText = count;
+          // Pulse scale effect เบาๆ ตอนเปลี่ยนเลข
+          cdNum.style.transform = 'scale(1.1)';
+          setTimeout(() => cdNum.style.transform = 'scale(1)', 150);
+
+          // เลื่อน progress ring ตามวินาทีที่เหลืออย่างแม่นยำ
+          const progress = (totalSeconds - count) / totalSeconds;
+          circle.style.strokeDashoffset = String(circleCircumference * progress);
+        } else {
+          clearInterval(countdownInterval);
+          circle.style.strokeDashoffset = String(circleCircumference);
+          overlay.style.display = 'none';
+          
+          const checkingDuration = 4000; // 4 วินาที เต็มเวลา
+          applyState('checking', checkingDuration);
+          setTimeout(() => {
+            applyState('pass');
+            // จบแล้ว 5 วินาทีรีเซ็ตกลับไปหน้าแรก Standby
+            setTimeout(() => goToStep('ready'), 5000);
+          }, checkingDuration);
+        }
+      }, 1000);
+    }
+
+    // เริ่มต้นที่หน้าแรก (Ready)
+    goToStep('ready');
+
+    // React Bits: Specular Pointer Tracking (แสงสะท้อนผิวกระจกตามเมาส์ นิ่งๆ ไม่ดิ้น/ไม่ดูด)
+    (function setupSpecularButton() {
+      const magnetBtn = document.getElementById('magnetBtn');
+      if (!magnetBtn) return;
+
+      magnetBtn.addEventListener('mousemove', (e) => {
+        const rect = magnetBtn.getBoundingClientRect();
+        const specX = ((e.clientX - rect.left) / rect.width) * 100;
+        const specY = ((e.clientY - rect.top) / rect.height) * 100;
+        magnetBtn.style.setProperty('--spec-x', `${specX}%`);
+        magnetBtn.style.setProperty('--spec-y', `${specY}%`);
+      });
+    })();
+
+    function startInspectionProgress(durationMs = 4000) {
+      const track = document.getElementById('inspectionProgressTrack');
+      const bar = document.getElementById('inspectionProgressBar');
+
+      if (!track || !bar) return;
+
+      track.classList.add('active');
+      bar.style.transition = 'none';
+      bar.style.width = '0%';
+      void bar.offsetWidth; // Force Reflow
+
+      // GPU hardware-accelerated smooth progress
+      bar.style.transition = `width ${durationMs}ms linear`;
+      bar.style.width = '100%';
+    }
+
+    function stopInspectionProgress() {
+      const track = document.getElementById('inspectionProgressTrack');
+      if (track) track.classList.remove('active');
+    }
+
+    function applyState(mode, customDuration = 4000) {
+      const vText = document.getElementById('verdictText');
+      const hItem = document.getElementById('itemHelmet');
+      const vItem = document.getElementById('itemVest');
+      const mItem = document.getElementById('itemMask');
+      const hStatus = document.getElementById('statusHelmet');
+      const vStatus = document.getElementById('statusVest');
+      const mStatus = document.getElementById('statusMask');
+
+      if (mode === 'ready') {
+        stopInspectionProgress();
+        vText.innerText = 'สแกนบัตรพนักงาน';
+        vText.style.color = '#58a6ff';
+        hItem.dataset.status = 'pending';
+        vItem.dataset.status = 'pending';
+        mItem.dataset.status = 'pending';
+        hStatus.innerText = 'รอตรวจ';
+        vStatus.innerText = 'รอตรวจ';
+        mStatus.innerText = 'รอตรวจ';
+      } else if (mode === 'checking') {
+        vText.innerText = 'กำลังตรวจ';
+        vText.style.color = '#e3b341';
+        
+        // Checklist เปลี่ยนเป็น "กำลังสแกน" สื่อสารชัดเจน
+        hItem.dataset.status = 'scanning';
+        vItem.dataset.status = 'scanning';
+        mItem.dataset.status = 'scanning';
+        hStatus.innerText = 'กำลังสแกน...';
+        vStatus.innerText = 'กำลังสแกน...';
+        mStatus.innerText = 'กำลังสแกน...';
+
+        // เริ่มแถบ Progress Bar เต็มเวลา สมูท คมกริบ
+        startInspectionProgress(customDuration);
+      } else if (mode === 'pass') {
+        stopInspectionProgress();
+        vText.innerText = 'ผ่านการตรวจสอบ';
+        vText.style.color = '#2ea043';
+        hItem.dataset.status = 'ok';
+        vItem.dataset.status = 'ok';
+        mItem.dataset.status = 'ok';
+        hStatus.innerText = 'ตรวจพบ';
+        vStatus.innerText = 'ตรวจพบ';
+        mStatus.innerText = 'ตรวจพบ';
+      } else if (mode === 'fail') {
+        stopInspectionProgress();
+        vText.innerText = 'ไม่ผ่านการตรวจสอบ';
+        vText.style.color = '#da3633';
+        hItem.dataset.status = 'ok';
+        vItem.dataset.status = 'missing';
+        mItem.dataset.status = 'ok';
+        hStatus.innerText = 'ตรวจพบ';
+        vStatus.innerText = 'ไม่พบอุปกรณ์';
+        mStatus.innerText = 'ตรวจพบ';
+      }
+    }
+  </script>
+  <!-- Dev Auto-Reload Script (Hot Reloading เมื่อไฟล์ HTML มีการแก้ไข) -->
+  <script>
+    (function autoReloadWatcher() {
+      let lastModified = null;
+      setInterval(async () => {
+        try {
+          const res = await fetch(window.location.href, { method: 'HEAD', cache: 'no-store' });
+          const curMod = res.headers.get('Last-Modified') || res.headers.get('ETag');
+          if (curMod) {
+            if (lastModified && curMod !== lastModified) {
+              window.location.reload();
+            }
+            lastModified = curMod;
+          }
+        } catch (e) {}
+      }, 1000);
+    })();
+  </script>
+</body>
+</html>
