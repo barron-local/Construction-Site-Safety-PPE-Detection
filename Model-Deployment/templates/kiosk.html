@@ -1215,7 +1215,10 @@
         }
 
         // Update passed banner on camera top-right
-        if (s.last_pass) {
+        if (s.pass_history_mode === 'none') {
+          const card = document.getElementById('lastPassCard');
+          if (card) card.style.display = 'none';
+        } else if (s.last_pass) {
           renderLastPass(s.last_pass);
         }
 

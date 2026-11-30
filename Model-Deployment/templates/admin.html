@@ -475,10 +475,10 @@
           <div class="form-group">
             <label for="passHistoryModeSelect">การแสดงประวัติผู้ตรวจผ่านในหน้า Kiosk:</label>
             <select id="passHistoryModeSelect" onchange="switchPassHistoryModeQuick(this.value)">
-              <option value="latest">ประวัติผู้ตรวจผ่านล่าสุด</option>
-              <option value="all">ประวัติผู้ตรวจผ่านทั้งหมด</option>
+              <option value="latest">แสดงผู้ตรวจผ่านล่าสุด (มุมขวาบนกล้อง)</option>
+              <option value="none">ปิดการแสดงผล (ไม่แสดง)</option>
             </select>
-            <div class="form-hint">เลือกว่าจะให้แถบข้างในหน้าจุดตรวจแสดงเฉพาะคนล่าสุด หรือแสดงรายการทั้งหมด</div>
+            <div class="form-hint">เลือกว่าจะให้แสดงแถบการ์ดผู้ตรวจผ่านล่าสุดบนหน้าจอ Kiosk หรือปิดการแสดงผล</div>
           </div>
 
           <div class="form-group">
@@ -1226,8 +1226,8 @@ async function switchPassHistoryModeQuick(modeVal) {
       try {
         localStorage.setItem('ppe_admin_settings', JSON.stringify(updated));
       } catch (err) {}
-      const modeText = modeVal === 'all' ? 'ประวัติผู้ตรวจผ่านทั้งหมด' : 'ประวัติผู้ตรวจผ่านล่าสุด';
-      showToast('เปลี่ยนรูปแบบแสดงผลเป็น: ' + modeText + ' (มีผลทันที)', true);
+      const modeText = modeVal === 'none' ? 'ปิดการแสดงผล (ซ่อนแถบผ่านล่าสุด)' : 'แสดงผู้ตรวจผ่านล่าสุด';
+      showToast('ตั้งค่าการแสดงผลประวัติ: ' + modeText + ' (มีผลทันที)', true);
     }
   } catch (e) {
     console.error('Error switching pass history mode:', e);
