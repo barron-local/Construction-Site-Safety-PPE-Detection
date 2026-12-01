@@ -325,45 +325,6 @@
     color: #7ee787;
   }
 
-  /* Camera Bottom Status Tag for OK Gesture */
-  .ok-cam-pill {
-    position: absolute;
-    bottom: 1.5rem;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(13, 17, 23, 0.88);
-    backdrop-filter: blur(10px);
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    padding: 0.48rem 0.95rem;
-    display: none;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.84rem;
-    font-weight: 500;
-    color: var(--text-white);
-    z-index: 12;
-    pointer-events: none;
-    white-space: nowrap;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
-    transition: border-color 0.2s ease, background-color 0.2s ease;
-  }
-  .ok-cam-pill.active {
-    display: flex;
-  }
-  .ok-cam-pill.detecting {
-    border-color: rgba(46, 160, 67, 0.8);
-    background: rgba(13, 40, 24, 0.92);
-    color: #ffffff;
-  }
-  .ok-cam-pill svg {
-    color: var(--text-gray);
-    flex-shrink: 0;
-  }
-  .ok-cam-pill.detecting svg {
-    color: #3fb950;
-  }
-
   /* Container for Active Inspection Steps */
   .inspection-view {
     display: flex;
@@ -919,15 +880,6 @@
         </div>
 
         <div class="camera-msg" id="camMsg" style="display: none;">ไม่ได้รับภาพจากกล้อง ระบบกำลังลองเชื่อมต่อใหม่</div>
-        <div class="ok-cam-pill" id="okCamPill" aria-live="polite">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="7.5" cy="13" r="2.75"></circle>
-            <path d="M11 11.5V4.5a1.25 1.25 0 0 1 2.5 0v6.5"></path>
-            <path d="M13.5 10.5V5.5a1.25 1.25 0 0 1 2.5 0v6"></path>
-            <path d="M16 11.5V8a1.25 1.25 0 0 1 2.5 0v5.5c0 3.5-2.5 6.5-6.5 6.5H10a4 4 0 0 1-3.5-2.1"></path>
-          </svg>
-          <span id="okCamPillText">ทำท่า OK หน้ากล้องเพื่อเริ่มตรวจ PPE</span>
-        </div>
       </div>
 
       <!-- Floating Passed Notification on Camera Top-Right -->
@@ -1564,13 +1516,11 @@
     const gestureCanvas = document.createElement('canvas');
     const gestureCtx = gestureCanvas.getContext('2d', { willReadFrequently: false });
 
-    function setOkProgress(pct, isDetecting, camMsg, subMsg) {
+    function setOkProgress(pct, isDetecting, subMsg) {
       const clamped = Math.max(0, Math.min(100, Math.round(pct)));
       const prog = document.getElementById('okGestureProgress');
       const hint = document.getElementById('okGestureHint');
       const sub = document.getElementById('okGestureSub');
-      const camPill = document.getElementById('okCamPill');
-      const camPillText = document.getElementById('okCamPillText');
       const magnetBtn = document.getElementById('magnetBtn');
 
       if (prog) {
@@ -1581,11 +1531,6 @@
       }
       if (hint) hint.classList.toggle('detecting', isDetecting);
       if (sub && subMsg) sub.innerText = subMsg;
-      if (camPill) {
-        camPill.classList.toggle('active', uiStep === 'ready' && !!handLandmarker);
-        camPill.classList.toggle('detecting', isDetecting);
-      }
-      if (camPillText && camMsg) camPillText.innerText = camMsg;
       if (magnetBtn) magnetBtn.classList.toggle('gesture-active', isDetecting);
     }
 
@@ -1654,12 +1599,12 @@
             minTrackingConfidence: 0.5
           });
         }
-        setOkProgress(0, false, 'ทำท่า OK หน้ากล้องเพื่อเริ่มตรวจ PPE', 'ชูนิ้วทำท่า OK ค้างไว้สักครู่');
+        setOkProgress(0, false, 'ชูนิ้วทำท่า OK ค้างไว้สักครู่');
         if (uiStep === 'ready') scheduleOkGestureLoop();
       } catch (err) {
         const hint = document.getElementById('okGestureHint');
         if (hint) hint.classList.add('unavailable');
-        setOkProgress(0, false, '', 'กดปุ่มด้านบนเพื่อเริ่มตรวจ');
+        setOkProgress(0, false, 'กดปุ่มด้านบนเพื่อเริ่มตรวจ');
       } finally {
         gestureModelLoading = false;
       }
@@ -1683,10 +1628,10 @@
         const readyMsg = handLandmarker
           ? 'ชูนิ้วทำท่า OK ค้างไว้สักครู่'
           : 'กำลังเตรียมกล้อง...';
-        setOkProgress(0, false, 'ทำท่า OK หน้ากล้องเพื่อเริ่มตรวจ PPE', readyMsg);
+        setOkProgress(0, false, readyMsg);
         if (handLandmarker) scheduleOkGestureLoop();
       } else {
-        setOkProgress(0, false, '', '');
+        setOkProgress(0, false, '');
       }
     }
 
@@ -1726,33 +1671,23 @@
             if (okHoldMs >= OK_HOLD_MS) {
               okCooldownUntil = now + OK_COOLDOWN_MS;
               okHoldMs = 0;
-              setOkProgress(100, true, 'กำลังเปิดหน้าสแกนบัตร...', 'กำลังเปิดหน้าสแกนบัตร...');
+              setOkProgress(100, true, 'กำลังเปิดหน้าสแกนบัตร...');
               const magnetBtn = document.getElementById('magnetBtn');
               if (magnetBtn && uiStep === 'ready') {
                 magnetBtn.click();
               }
               return;
             }
-            setOkProgress(
-              pct,
-              true,
-              `กำลังยืนยันท่า OK · ${Math.round(pct)}%`,
-              `กำลังยืนยัน · ${Math.round(pct)}%`
-            );
+            setOkProgress(pct, true, `กำลังยืนยัน · ${Math.round(pct)}%`);
           } else if (okHoldMs > 0) {
             if (now - okLastSeenAt > OK_GRACE_MS) {
               okHoldMs = Math.max(0, okHoldMs - dt * 1.5);
             }
             if (okHoldMs > 0) {
               const pct = (okHoldMs / OK_HOLD_MS) * 100;
-              setOkProgress(
-                pct,
-                true,
-                `กำลังยืนยันท่า OK · ${Math.round(pct)}%`,
-                `กำลังยืนยัน · ${Math.round(pct)}%`
-              );
+              setOkProgress(pct, true, `กำลังยืนยัน · ${Math.round(pct)}%`);
             } else {
-              setOkProgress(0, false, 'ทำท่า OK หน้ากล้องเพื่อเริ่มตรวจ PPE', 'ชูนิ้วทำท่า OK ค้างไว้สักครู่');
+              setOkProgress(0, false, 'ชูนิ้วทำท่า OK ค้างไว้สักครู่');
             }
           }
         } catch (e) {
