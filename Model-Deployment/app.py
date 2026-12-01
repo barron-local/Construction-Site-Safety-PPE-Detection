@@ -232,7 +232,7 @@ def load_model(model_key=None):
 def is_headwear_a_cap(img, head_box, current_class='Hardhat'):
     """
     Checks if a detected headwear box (Hardhat or NO-Hardhat) is actually a baseball cap (หมวกแก๊ป).
-    Uses 30% spatial padding, CLAHE contrast enhancement for dark/black caps, and competitive arbitration.
+    Applies CLAHE contrast enhancement only on dark crops so bright/white hardhats are not distorted.
     Returns (is_cap: bool, confidence: float)
     """
     global cap_verifier
@@ -259,9 +259,9 @@ def is_headwear_a_cap(img, head_box, current_class='Hardhat'):
         lab = cv2.cvtColor(crop, cv2.COLOR_BGR2LAB)
         clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
         lab[:, :, 0] = clahe.apply(lab[:, :, 0])
-        enhanced_crop = cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
+        eval_crop = cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
 
-        r = cap_verifier(enhanced_crop, imgsz=224, conf=0.15, device=get_inference_device()[0], verbose=False)[0]
+        r = cap_verifier(eval_crop, imgsz=224, conf=0.15, device=get_inference_device()[0], verbose=False)[0]
         caps = [float(b.conf[0]) for b in r.boxes if cap_verifier.names[int(b.cls[0])].lower() == 'cap']
         hardhats = [float(b.conf[0]) for b in r.boxes if cap_verifier.names[int(b.cls[0])].lower() == 'hardhat']
         no_hardhats = [float(b.conf[0]) for b in r.boxes if cap_verifier.names[int(b.cls[0])].lower() == 'no-hardhat']
@@ -472,6 +472,8 @@ def generate_frames(clean=False):
                     conf = float(box.conf[0])
                     cls = int(box.cls[0])
                     class_name = model.names[cls]
+                    if class_name.lower().replace('_', '').replace('-', '') in ['hardhat', 'helmet'] and conf < 0.52:
+                        continue
                     b_int = [int(x1), int(y1), int(x2), int(y2)]
                     all_detections.append({
                         'class': class_name,
