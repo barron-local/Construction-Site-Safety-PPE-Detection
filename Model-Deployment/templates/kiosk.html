@@ -922,7 +922,7 @@
         </div>
 
         <!-- คำแนะนำการสั่งงานด้วยท่ามือ OK หน้ากล้อง -->
-        <div class="ok-gesture-hint" id="okGestureHint">
+        <div class="ok-gesture-hint" id="okGestureHint" style="{% if ok_gesture_enabled is defined and not ok_gesture_enabled %}display: none;{% endif %}">
           <div class="progress-ring-wrapper">
             <progress value="0" max="100" aria-label="ความคืบหน้าการทำท่ามือ OK เพื่อเริ่มตรวจ" aria-valuetext="พร้อมตรวจจับท่ามือ OK" class="sr-only-progress" id="okGestureProgress"></progress>
             <div class="progress-ring-visual" id="okGestureRingVisual" aria-hidden="true"></div>
@@ -1367,6 +1367,11 @@
           maskItem.style.display = s.required.includes('mask') ? 'flex' : 'none';
         }
 
+        // OK Gesture toggle sync from Admin settings
+        if (typeof s.ok_gesture_enabled === 'boolean') {
+          applyOkGestureSetting(s.ok_gesture_enabled);
+        }
+
         // Scenario pill visibility (Admin testing)
         const pill = document.getElementById('scenarioPill');
         if (pill) {
@@ -1516,6 +1521,7 @@
     const OK_DETECT_INTERVAL_MS = 110;
     const OK_COOLDOWN_MS = 2200;
 
+    let okGestureEnabled = {{ 'true' if ok_gesture_enabled is not defined or ok_gesture_enabled else 'false' }};
     let handLandmarker = null;
     let gestureModelLoading = false;
     let gestureLoopTimer = null;
@@ -1526,6 +1532,35 @@
     let lastVideoTs = 0;
     const gestureCanvas = document.createElement('canvas');
     const gestureCtx = gestureCanvas.getContext('2d', { willReadFrequently: false });
+
+    function applyOkGestureSetting(enabled) {
+      const next = !!enabled;
+      const hint = document.getElementById('okGestureHint');
+      if (hint) {
+        hint.style.display = next ? 'flex' : 'none';
+      }
+      if (next === okGestureEnabled) return;
+
+      okGestureEnabled = next;
+      okHoldMs = 0;
+      okLastSeenAt = 0;
+      okLastTickAt = 0;
+
+      if (!okGestureEnabled) {
+        if (gestureLoopTimer) {
+          clearTimeout(gestureLoopTimer);
+          gestureLoopTimer = null;
+        }
+        setOkProgress(0, false, '');
+      } else {
+        if (!handLandmarker && !gestureModelLoading) {
+          initOkGestureDetector();
+        } else if (handLandmarker && uiStep === 'ready') {
+          setOkProgress(0, false, 'ชูนิ้วทำท่า OK ค้างไว้สักครู่');
+          scheduleOkGestureLoop();
+        }
+      }
+    }
 
     function setOkProgress(pct, isDetecting, subMsg) {
       const clamped = Math.max(0, Math.min(100, Math.round(pct)));
@@ -1626,7 +1661,7 @@
 
     function scheduleOkGestureLoop() {
       if (gestureLoopTimer) clearTimeout(gestureLoopTimer);
-      if (uiStep !== 'ready' || !handLandmarker) return;
+      if (!okGestureEnabled || uiStep !== 'ready' || !handLandmarker) return;
       gestureLoopTimer = setTimeout(runOkGestureTick, OK_DETECT_INTERVAL_MS);
     }
 
@@ -1638,7 +1673,7 @@
         clearTimeout(gestureLoopTimer);
         gestureLoopTimer = null;
       }
-      if (step === 'ready') {
+      if (step === 'ready' && okGestureEnabled) {
         const readyMsg = handLandmarker
           ? 'ชูนิ้วทำท่า OK ค้างไว้สักครู่'
           : 'กำลังเตรียมกล้อง...';
@@ -1651,7 +1686,7 @@
 
     function runOkGestureTick() {
       gestureLoopTimer = null;
-      if (uiStep !== 'ready' || !handLandmarker) return;
+      if (!okGestureEnabled || uiStep !== 'ready' || !handLandmarker) return;
 
       const now = Date.now();
       const dt = okLastTickAt ? Math.min(now - okLastTickAt, 300) : OK_DETECT_INTERVAL_MS;
@@ -1717,7 +1752,7 @@
     loadTestScenarios();
     startFeed();
     goToStep('ready');
-    initOkGestureDetector();
+    if (okGestureEnabled) initOkGestureDetector();
     setInterval(poll, 250);
     poll();
   </script>

@@ -58,13 +58,15 @@ DEFAULT_SETTINGS = {
     'camera_height': 320,
     'device': 'gpu',
     'selected_model': 'yolov8s_master',  # 'yolov8s_master' (โมเดลเดิมเสถียร), 'yolo11m_custom_sota', 'yolo11x_sota'
+    'helmet_detection_mode': 'normal',  # 'normal' (แบบปกติเหมือนเดิม) or 'color_assist' (ใช้สีช่วยตัดสินใจหมวกนิรภัย)
     'kiosk_pass_history_mode': 'latest',  # 'latest' or 'all'
     'save_fail_image': True,  # บันทึกภาพถ่ายลงฐานข้อมูลเมื่อผลตรวจไม่ผ่าน (True/False)
     'show_test_scenarios': False,  # ควบคุมการแสดงผลแถบเลือกภาพทดสอบจำลองบนหน้า /kiosk
+    'ok_gesture_enabled': True,  # เปิด/ปิดการทำท่า OK หน้ากล้องเพื่อกดเริ่มตรวจบนหน้า /kiosk
     'line_notify': {
         'enabled': True,
         'channel_token': 'M1HjE50YXcJSL2hj6sNPqSdAveY8+SZ7FCav7MRBKOwXexzGqytHsDYQRr9GtyfQKG7rhffbmaH3OdfVMV0ZMnqvaDpcz0kiYzm3IPPh2pXuQaXa5x8aqoKHDl9tR8xRIEEpqBTu+wQC+0pbVyZCtgdB04t89/1O/w1cDnyilFU=',
-        'destination_id': 'U8dc3bdc8eee02fe5efe3d17ada13da80',
+        'destination_id': 'C004b1372cc74832e97cf90a8a8df66b2',
         'notify_on_pass': True,
         'notify_on_fail': True,
         'public_base_url': ''
@@ -229,15 +231,11 @@ def load_model(model_key=None):
         except Exception as e:
             print(f"Warning: could not initialize person backbone: {e}")
 
-def is_headwear_a_cap(img, head_box, current_class='Hardhat'):
-    """
-    Checks if a detected headwear box (Hardhat or NO-Hardhat) is actually a baseball cap (หมวกแก๊ป).
-    Applies CLAHE contrast enhancement only on dark crops so bright/white hardhats are not distorted.
-    Returns (is_cap: bool, confidence: float)
-    """
+def _query_cap_verifier(img, head_box, skip_clahe_if_bright=False):
+    """Run cap_verifier on padded headwear crop and return (max_cap, max_hardhat, max_no_hardhat)."""
     global cap_verifier
     if cap_verifier is None or img is None:
-        return False, 0.0
+        return 0.0, 0.0, 0.0
     try:
         h, w = img.shape[:2]
         x1, y1, x2, y2 = [int(v) for v in head_box]
@@ -252,14 +250,18 @@ def is_headwear_a_cap(img, head_box, current_class='Hardhat'):
         cy2 = min(h, y2 + pad_h)
         crop = img[cy1:cy2, cx1:cx2]
         if crop.size == 0 or crop.shape[0] < 15 or crop.shape[1] < 15:
-            return False, 0.0
+            return 0.0, 0.0, 0.0
 
         # Contrast enhancement with CLAHE on L-channel:
         # Crucial for black/dark baseball caps which lose edge contrast & texture when distant or underexposed
         lab = cv2.cvtColor(crop, cv2.COLOR_BGR2LAB)
-        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-        lab[:, :, 0] = clahe.apply(lab[:, :, 0])
-        eval_crop = cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
+        mean_l = float(np.mean(lab[:, :, 0]))
+        if not (skip_clahe_if_bright and mean_l >= 140.0):
+            clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+            lab[:, :, 0] = clahe.apply(lab[:, :, 0])
+            eval_crop = cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
+        else:
+            eval_crop = crop
 
         r = cap_verifier(eval_crop, imgsz=224, conf=0.15, device=get_inference_device()[0], verbose=False)[0]
         caps = [float(b.conf[0]) for b in r.boxes if cap_verifier.names[int(b.cls[0])].lower() == 'cap']
@@ -268,17 +270,252 @@ def is_headwear_a_cap(img, head_box, current_class='Hardhat'):
         max_c = max(caps) if caps else 0.0
         max_h = max(hardhats) if hardhats else 0.0
         max_no_h = max(no_hardhats) if no_hardhats else 0.0
-        
-        # Requirements for declaring a Cap:
-        # 1. Cap score must be higher than hardhat score (real hardhats score 0.90+)
-        # 2. Cap score must be higher than NO-Hardhat score (bare heads score 0.85+)
-        # 3. Cap score must meet sensitivity threshold (>= 0.62 for Hardhat, >= 0.65 for NO-Hardhat)
-        min_thresh = 0.62 if current_class == 'Hardhat' else 0.65
-        if max_c >= min_thresh and max_c > max_h and max_c > max_no_h:
-            return True, max_c
+        return max_c, max_h, max_no_h
+    except Exception:
+        return 0.0, 0.0, 0.0
+
+
+def is_headwear_a_cap(img, head_box, current_class='Hardhat'):
+    """
+    Checks if a detected headwear box (Hardhat or NO-Hardhat) is actually a baseball cap (หมวกแก๊ป).
+    Returns (is_cap: bool, confidence: float)
+    """
+    max_c, max_h, max_no_h = _query_cap_verifier(img, head_box, skip_clahe_if_bright=False)
+    # Requirements for declaring a Cap:
+    # 1. Cap score must be higher than hardhat score (real hardhats score 0.90+)
+    # 2. Cap score must be higher than NO-Hardhat score (bare heads score 0.85+)
+    # 3. Cap score must meet sensitivity threshold (>= 0.62 for Hardhat, >= 0.65 for NO-Hardhat)
+    min_thresh = 0.62 if current_class == 'Hardhat' else 0.65
+    if max_c >= min_thresh and max_c > max_h and max_c > max_no_h:
+        return True, max_c
+    return False, 0.0
+
+
+def verify_helmet_color_cue(img, bbox):
+    """
+    Silent HSV color-cue analyzer for safety helmets (white & yellow domes).
+    Inspects the inner crown and center dome patch to avoid background walls and faces.
+    Returns (has_helmet_color: bool, matched_color: str | None)
+    """
+    if img is None or bbox is None:
+        return False, None
+    try:
+        h_img, w_img = img.shape[:2]
+        x1, y1, x2, y2 = [int(v) for v in bbox]
+        x1, y1 = max(0, x1), max(0, y1)
+        x2, y2 = min(w_img, x2), min(h_img, y2)
+        bw, bh = x2 - x1, y2 - y1
+        if bw < 14 or bh < 14:
+            return False, None
+
+        # Inner crown region: excludes side walls (outer 20%) and lower face area (bottom 38%)
+        cx1 = x1 + int(bw * 0.20)
+        cx2 = x1 + int(bw * 0.80)
+        cy1 = y1 + int(bh * 0.05)
+        cy2 = y1 + int(bh * 0.62)
+        crown = img[cy1:cy2, cx1:cx2]
+        if crown.size == 0 or crown.shape[0] < 6 or crown.shape[1] < 6:
+            return False, None
+
+        # Tighter center dome patch to reject bare heads in front of bright white walls
+        px1 = x1 + int(bw * 0.30)
+        px2 = x1 + int(bw * 0.70)
+        py1 = y1 + int(bh * 0.12)
+        py2 = y1 + int(bh * 0.50)
+        center_patch = img[py1:py2, px1:px2]
+        if center_patch.size == 0 or center_patch.shape[0] < 4 or center_patch.shape[1] < 4:
+            center_patch = crown
+
+        hsv_crown = cv2.cvtColor(crown, cv2.COLOR_BGR2HSV)
+        hsv_center = cv2.cvtColor(center_patch, cv2.COLOR_BGR2HSV)
+
+        crown_area = float(crown.shape[0] * crown.shape[1])
+        center_area = float(center_patch.shape[0] * center_patch.shape[1])
+
+        # Yellow safety helmet HSV range
+        yellow_crown = cv2.inRange(hsv_crown, (18, 85, 100), (36, 255, 255))
+        yellow_center = cv2.inRange(hsv_center, (18, 85, 100), (36, 255, 255))
+        yellow_ratio = cv2.countNonZero(yellow_crown) / crown_area
+        center_yellow_ratio = cv2.countNonZero(yellow_center) / center_area
+        if yellow_ratio >= 0.26 and center_yellow_ratio >= 0.30:
+            return True, 'yellow'
+
+        # White safety helmet HSV range (high brightness, low saturation)
+        white_crown = cv2.inRange(hsv_crown, (0, 0, 175), (180, 58, 255))
+        bright_white_crown = cv2.inRange(hsv_crown, (0, 0, 200), (180, 42, 255))
+        white_center = cv2.inRange(hsv_center, (0, 0, 175), (180, 58, 255))
+        dark_center = cv2.inRange(hsv_center, (0, 0, 0), (180, 255, 75))
+        skin_center = cv2.inRange(hsv_center, (0, 40, 80), (18, 175, 235))
+
+        white_ratio = cv2.countNonZero(white_crown) / crown_area
+        bright_white_ratio = cv2.countNonZero(bright_white_crown) / crown_area
+        center_white_ratio = cv2.countNonZero(white_center) / center_area
+        center_dark_ratio = cv2.countNonZero(dark_center) / center_area
+        center_skin_ratio = cv2.countNonZero(skin_center) / center_area
+
+        if (
+            white_ratio >= 0.30
+            and center_white_ratio >= 0.42
+            and bright_white_ratio >= 0.14
+            and center_dark_ratio <= 0.28
+            and center_skin_ratio <= 0.22
+        ):
+            return True, 'white'
     except Exception:
         pass
-    return False, 0.0
+    return False, None
+
+
+def get_helmet_detection_mode():
+    """Return active helmet detection mode: 'normal' or 'color_assist'."""
+    mode = current_settings.get('helmet_detection_mode', 'normal')
+    return mode if mode in ('normal', 'color_assist') else 'normal'
+
+
+def evaluate_headwear_detection(img, head_box, current_class='Hardhat', conf=0.0):
+    """
+    Evaluate a headwear detection using the configured helmet_detection_mode.
+    In 'color_assist' mode, silently uses white/yellow helmet color cues to avoid
+    misclassifying bright white hardhats as NO-Hardhat or Cap, without altering display text.
+    Returns dict: {'class': str, 'confidence': float, 'is_cap': bool, 'is_violation': bool, 'note': str | None}
+    """
+    mode = get_helmet_detection_mode()
+    cls_clean = current_class.lower().replace('_', '').replace('-', '')
+    is_positive_cls = cls_clean in ('hardhat', 'helmet')
+
+    if mode != 'color_assist':
+        is_cap, cap_score = is_headwear_a_cap(img, head_box, current_class=current_class)
+        if is_cap:
+            return {
+                'class': 'NO-Hardhat',
+                'confidence': max(conf, cap_score),
+                'is_cap': True,
+                'is_violation': True,
+                'note': 'หมวกแก๊ป (Cap Detected)'
+            }
+        is_neg = current_class.lower().startswith(('no-', 'no ', 'no_'))
+        return {
+            'class': current_class,
+            'confidence': conf,
+            'is_cap': False,
+            'is_violation': is_neg,
+            'note': None
+        }
+
+    # Color-assisted mode: skip CLAHE on bright crops so white hardhats are not distorted
+    max_c, max_h, max_no_h = _query_cap_verifier(img, head_box, skip_clahe_if_bright=True)
+    has_helmet_color, _ = verify_helmet_color_cue(img, head_box)
+
+    if is_positive_cls:
+        # Color-confirmed hardhats require stronger cap evidence to override into NO-Hardhat
+        if has_helmet_color:
+            is_cap = (max_c >= 0.85 and max_c > max_h and max_c > max_no_h and max_h < 0.20)
+        else:
+            is_cap = (max_c >= 0.62 and max_c > max_h and max_c > max_no_h)
+        if is_cap:
+            return {
+                'class': 'NO-Hardhat',
+                'confidence': max(conf, max_c),
+                'is_cap': True,
+                'is_violation': True,
+                'note': 'หมวกแก๊ป (Cap Detected)'
+            }
+        return {
+            'class': current_class,
+            'confidence': max(conf, 0.55) if has_helmet_color else conf,
+            'is_cap': False,
+            'is_violation': False,
+            'note': None
+        }
+
+    # Negative class (NO-Hardhat / no-helmet)
+    is_cap = (max_c >= 0.65 and max_c > max_h and max_c > max_no_h)
+    if is_cap:
+        return {
+            'class': 'NO-Hardhat',
+            'confidence': max(conf, max_c),
+            'is_cap': True,
+            'is_violation': True,
+            'note': 'หมวกแก๊ป (Cap Detected)'
+        }
+
+    # Rescue false NO-Hardhat caused by white/yellow safety helmets when not a cap
+    if has_helmet_color and max_c < 0.55 and (max_no_h < 0.80 or max_h >= 0.15):
+        return {
+            'class': 'Hardhat',
+            'confidence': max(conf, 0.58),
+            'is_cap': False,
+            'is_violation': False,
+            'note': None
+        }
+
+    return {
+        'class': current_class,
+        'confidence': conf,
+        'is_cap': False,
+        'is_violation': True,
+        'note': None
+    }
+
+
+def detect_color_assisted_missing_helmets(img, all_detections, person_boxes):
+    """
+    In 'color_assist' mode, checks Person head ROIs that lack any head detection
+    to recover missed white/yellow hardhats silently (standard 'Hardhat' class only).
+    """
+    if get_helmet_detection_mode() != 'color_assist':
+        return []
+    if not current_settings.get('required_ppe', {}).get('helmet', True):
+        return []
+    if img is None or not person_boxes:
+        return []
+
+    head_dets = [
+        d for d in all_detections
+        if d['class'].lower().replace('_', '').replace('-', '') in ('hardhat', 'helmet', 'nohardhat', 'nohelmet', 'cap')
+    ]
+
+    recovered = []
+    for pbox in person_boxes:
+        px1, py1, px2, py2 = pbox
+        pw, ph = px2 - px1, py2 - py1
+        if pw < 40 or ph < 120:
+            continue
+
+        head_roi = [
+            int(px1 + 0.18 * pw),
+            int(py1),
+            int(px2 - 0.18 * pw),
+            int(py1 + 0.25 * ph)
+        ]
+
+        # Skip if any head/helmet detection already overlaps this person's head region
+        has_head_det = False
+        for hd in head_dets:
+            hx1, hy1, hx2, hy2 = hd['bbox']
+            ix1, iy1 = max(head_roi[0], hx1), max(head_roi[1], hy1)
+            ix2, iy2 = min(head_roi[2], hx2), min(head_roi[3], hy2)
+            if ix2 > ix1 and iy2 > iy1:
+                has_head_det = True
+                break
+        if has_head_det:
+            continue
+
+        has_helmet_color, _ = verify_helmet_color_cue(img, head_roi)
+        if not has_helmet_color:
+            continue
+
+        max_c, max_h, max_no_h = _query_cap_verifier(img, head_roi, skip_clahe_if_bright=True)
+        if max_c >= 0.58 or (max_no_h >= 0.78 and max_h < 0.15):
+            continue
+
+        recovered.append({
+            'class': 'Hardhat',
+            'confidence': 0.58,
+            'bbox': head_roi,
+            'is_cap': False
+        })
+    return recovered
 
 def detect_cap_on_person(img, person_bbox):
     """Fallback cap detection on person upper body"""
@@ -472,9 +709,15 @@ def generate_frames(clean=False):
                     conf = float(box.conf[0])
                     cls = int(box.cls[0])
                     class_name = model.names[cls]
-                    if class_name.lower().replace('_', '').replace('-', '') in ['hardhat', 'helmet'] and conf < 0.52:
-                        continue
                     b_int = [int(x1), int(y1), int(x2), int(y2)]
+                    if class_name.lower().replace('_', '').replace('-', '') in ['hardhat', 'helmet'] and conf < 0.52:
+                        if get_helmet_detection_mode() == 'color_assist':
+                            has_helmet_color, _ = verify_helmet_color_cue(frame, b_int)
+                            if not has_helmet_color:
+                                continue
+                            conf = max(conf, 0.55)
+                        else:
+                            continue
                     all_detections.append({
                         'class': class_name,
                         'confidence': conf,
@@ -502,21 +745,25 @@ def generate_frames(clean=False):
             for det in all_detections:
                 cls_clean = det['class'].lower().replace('_', '').replace('-', '')
                 if cls_clean in ['hardhat', 'helmet', 'nohardhat', 'nohelmet']:
-                    is_cap, cap_score = is_headwear_a_cap(frame, det['bbox'], current_class=det['class'])
-                    if is_cap:
-                        det['class'] = 'NO-Hardhat'
-                        det['is_cap'] = True
-                        det['is_violation'] = True
-                        det['note'] = 'หมวกแก๊ป (Cap Detected)'
-                        det['confidence'] = max(det['confidence'], cap_score)
-                    else:
-                        det['is_cap'] = False
+                    eval_res = evaluate_headwear_detection(
+                        frame, det['bbox'], current_class=det['class'], conf=det['confidence']
+                    )
+                    det['class'] = eval_res['class']
+                    det['confidence'] = eval_res['confidence']
+                    det['is_cap'] = eval_res['is_cap']
+                    det['is_violation'] = eval_res['is_violation']
+                    if eval_res['note']:
+                        det['note'] = eval_res['note']
                 elif cls_clean in ['safetyvest', 'vest']:
                     is_valid_vest, hivis_ratio, mean_s = verify_safety_vest_color(frame, det['bbox'])
                     if not is_valid_vest:
                         det['class'] = 'NO-Safety Vest'
                         det['is_violation'] = True
                         det['note'] = 'เสื้อธรรมดา (ไม่ใช่เสื้อสะท้อนแสง)'
+
+            recovered_helmets = detect_color_assisted_missing_helmets(frame, all_detections, person_boxes)
+            if recovered_helmets:
+                all_detections.extend(recovered_helmets)
             
             # Apply temporal smoothing and anti-flicker stabilization
             det_mode = current_settings.get('detection_mode', 'single')
@@ -676,7 +923,8 @@ def kiosk_page():
     """Pass/fail checkpoint screen"""
     req_ppe = current_settings.get('required_ppe', {})
     mask_required = bool(req_ppe.get('mask', False))
-    return render_template('kiosk.html', mask_required=mask_required)
+    ok_gesture_enabled = current_settings.get('ok_gesture_enabled', True) is not False
+    return render_template('kiosk.html', mask_required=mask_required, ok_gesture_enabled=ok_gesture_enabled)
 
 @app.route('/kiosk_preview')
 def kiosk_preview_page():
@@ -705,6 +953,7 @@ def kiosk_state_api():
     pass_mode = current_settings.get('kiosk_pass_history_mode', 'latest')
     state['pass_history_mode'] = pass_mode
     state['show_test_scenarios'] = current_settings.get('show_test_scenarios', False)
+    state['ok_gesture_enabled'] = current_settings.get('ok_gesture_enabled', True) is not False
 
     # ดึงประวัติผู้ตรวจผ่านล่าสุด หรือทั้งหมด ตามโหมดที่ตั้งค่าใน /admin
     if pass_mode == 'all':
@@ -1095,7 +1344,12 @@ def update_settings():
         old_dev = current_settings.get('device', 'gpu')
         old_model = current_settings.get('selected_model', 'yolo11x_sota')
         
-        current_settings = new_settings
+        merged_settings = DEFAULT_SETTINGS.copy()
+        merged_settings.update(current_settings)
+        if isinstance(new_settings, dict):
+            merged_settings.update(new_settings)
+        current_settings = merged_settings
+        new_settings = merged_settings
         instance_detector.update_settings(new_settings)
         
         # Check if model selection changed
@@ -1401,6 +1655,116 @@ def api_slideshow_images():
             datasets[ds] = {'count': 0, 'images': []}
     return jsonify({'success': True, 'datasets': datasets})
 
+def _run_slideshow_image_detection(img):
+    """Shared detection pipeline for slideshow & uploaded images, respecting helmet_detection_mode."""
+    t0 = time.time()
+    ppe_ids = get_ppe_class_ids(model)
+    results = model(img, conf=0.20, iou=0.45, classes=ppe_ids, agnostic_nms=True) if ppe_ids else model(img, conf=0.20, iou=0.45, agnostic_nms=True)
+    inference_ms = (time.time() - t0) * 1000
+
+    plotted_img = results[0].plot(line_width=2)
+
+    person_boxes = []
+    # Merge Person backbone if model does not detect Person natively
+    has_native_person = any(c.lower() == 'person' for c in model.names.values())
+    if not has_native_person and person_detector is not None:
+        p_res = person_detector(img, classes=[0], conf=0.25, verbose=False)[0]
+        for pb in p_res.boxes:
+            pbx = [int(v) for v in pb.xyxy[0].cpu().numpy()]
+            pconf = float(pb.conf[0])
+            person_boxes.append(pbx)
+            cv2.rectangle(plotted_img, (pbx[0], pbx[1]), (pbx[2], pbx[3]), (255, 140, 0), 2)
+            cv2.putText(plotted_img, f"Person {int(pconf*100)}%", (pbx[0], max(20, pbx[1]-6)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 140, 0), 2)
+
+    detections = []
+    for idx, b in enumerate(results[0].boxes):
+        cls_id = int(b.cls[0])
+        name = model.names[cls_id]
+        conf = float(b.conf[0])
+        bbox = [round(float(v), 1) for v in b.xyxy[0].tolist()]
+        if name.lower() == 'person':
+            person_boxes.append([int(v) for v in bbox])
+
+        cap_checked = False
+        cap_check_score = 0.0
+        is_cap = False
+        note = None
+        cls_clean = name.lower().replace('_', '').replace('-', '')
+        if cls_clean in ('hardhat', 'helmet', 'nohardhat', 'nohelmet'):
+            cap_checked = True
+            eval_res = evaluate_headwear_detection(img, bbox, current_class=name, conf=conf)
+            orig_is_neg = name.lower().startswith(('no-', 'no ', 'no_'))
+            name = eval_res['class']
+            conf = eval_res['confidence']
+            is_cap = eval_res['is_cap']
+            note = eval_res['note']
+            cap_check_score = round(conf * 100, 1)
+            if is_cap:
+                cv2.rectangle(plotted_img, (int(bbox[0]), int(bbox[1])), (int(bbox[2]), int(bbox[3])), (0, 0, 240), 2)
+                cv2.putText(plotted_img, f"NO-Hardhat {int(conf*100)}%", (int(bbox[0]), max(20, int(bbox[1]-6))), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 240), 2)
+            elif orig_is_neg and not eval_res['is_violation']:
+                # Rescued to normal Hardhat in color_assist mode; draw standard Hardhat box only
+                cv2.rectangle(plotted_img, (int(bbox[0]), int(bbox[1])), (int(bbox[2]), int(bbox[3])), (0, 220, 0), 2)
+                cv2.putText(plotted_img, f"Hardhat {int(conf*100)}%", (int(bbox[0]), max(20, int(bbox[1]-6))), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 220, 0), 2)
+        elif name in ['Safety Vest', 'Vest']:
+            is_valid_vest, hivis_ratio, mean_s = verify_safety_vest_color(img, bbox)
+            if not is_valid_vest:
+                name = 'NO-Safety Vest'
+                cv2.rectangle(plotted_img, (int(bbox[0]), int(bbox[1])), (int(bbox[2]), int(bbox[3])), (0, 0, 240), 2)
+                cv2.putText(plotted_img, f"NO-Safety Vest (Shirt)", (int(bbox[0]), max(20, int(bbox[1]-6))), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 240), 2)
+
+        is_neg = name.lower().startswith(('no-', 'no ', 'no_')) or name.lower() in ['cap', 'caps', 'casual-hat']
+        det_item = {
+            'id': idx,
+            'class': name,
+            'confidence': round(conf * 100, 1),
+            'is_violation': is_neg,
+            'bbox': bbox
+        }
+        if cap_checked:
+            det_item['cap_score'] = cap_check_score
+            if is_cap and note:
+                det_item['note'] = note
+        detections.append(det_item)
+
+    recovered_helmets = detect_color_assisted_missing_helmets(img, detections, person_boxes)
+    for ridx, rh in enumerate(recovered_helmets):
+        rbox = rh['bbox']
+        rconf = rh['confidence']
+        detections.append({
+            'id': len(detections) + ridx,
+            'class': 'Hardhat',
+            'confidence': round(rconf * 100, 1),
+            'is_violation': False,
+            'bbox': [round(float(v), 1) for v in rbox]
+        })
+        cv2.rectangle(plotted_img, (int(rbox[0]), int(rbox[1])), (int(rbox[2]), int(rbox[3])), (0, 220, 0), 2)
+        cv2.putText(plotted_img, f"Hardhat {int(rconf*100)}%", (int(rbox[0]), max(20, int(rbox[1]-6))), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 220, 0), 2)
+
+    # Fallback Verification: Ensure all detected workers have required PPE
+    inferred = verify_person_ppe_compliance(detections, img.shape)
+    for inf in inferred:
+        detections.append(inf)
+
+    # Suppress duplicate/overlapping boxes in the same category
+    detections = suppress_duplicates(detections, iou_thresh=0.25, io_min_thresh=0.45)
+
+    # Rebuild violations & compliances from cleanly de-duplicated detections
+    violations = [d['class'] for d in detections if d.get('is_violation')]
+    compliances = [d['class'] for d in detections if not d.get('is_violation') and any(k in d['class'].lower() for k in ['hardhat', 'safety vest', 'vest']) or (d['class'].lower() == 'mask' and current_settings.get('required_ppe', {}).get('mask', False))]
+
+    status = 'VIOLATION' if violations else ('COMPLIANT' if compliances else 'SCENE_ONLY')
+
+    _, buffer = cv2.imencode('.jpg', plotted_img, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    b64_str = base64.b64encode(buffer).decode('utf-8')
+
+    _, raw_buffer = cv2.imencode('.jpg', img, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    raw_b64_str = base64.b64encode(raw_buffer).decode('utf-8')
+
+    return status, inference_ms, detections, b64_str, raw_b64_str
+
+
 @app.route('/api/slideshow/detect/<dataset_type>/<filename>')
 def api_slideshow_detect(dataset_type, filename):
     """Run detection on single dataset image and return base64 plotted image + detections"""
@@ -1419,87 +1783,7 @@ def api_slideshow_detect(dataset_type, filename):
         if img is None:
             return jsonify({'error': 'Image file cannot be read'}), 400
 
-        t0 = time.time()
-        ppe_ids = get_ppe_class_ids(model)
-        results = model(img, conf=0.20, iou=0.45, classes=ppe_ids, agnostic_nms=True) if ppe_ids else model(img, conf=0.20, iou=0.45, agnostic_nms=True)
-        inference_ms = (time.time() - t0) * 1000
-
-        plotted_img = results[0].plot(line_width=2)
-
-        # Merge Person backbone if model does not detect Person natively
-        has_native_person = any(c.lower() == 'person' for c in model.names.values())
-        if not has_native_person and person_detector is not None:
-            p_res = person_detector(img, classes=[0], conf=0.25, verbose=False)[0]
-            for pb in p_res.boxes:
-                pbx = [int(v) for v in pb.xyxy[0].cpu().numpy()]
-                pconf = float(pb.conf[0])
-                cv2.rectangle(plotted_img, (pbx[0], pbx[1]), (pbx[2], pbx[3]), (255, 140, 0), 2)
-                cv2.putText(plotted_img, f"Person {int(pconf*100)}%", (pbx[0], max(20, pbx[1]-6)),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 140, 0), 2)
-
-        detections = []
-        violations = []
-        compliances = []
-
-        for idx, b in enumerate(results[0].boxes):
-            cls_id = int(b.cls[0])
-            name = model.names[cls_id]
-            conf = float(b.conf[0])
-            bbox = [round(float(v), 1) for v in b.xyxy[0].tolist()]
-            cap_checked = False
-            cap_check_score = 0.0
-            if name == 'Hardhat':
-                cap_checked = True
-                is_cap, cap_conf = verify_cap_on_crop(img, bbox)
-                cap_check_score = round(cap_conf * 100, 1)
-                if is_cap:
-                    name = 'NO-Hardhat'
-                    conf = cap_conf
-                    cv2.rectangle(plotted_img, (int(bbox[0]), int(bbox[1])), (int(bbox[2]), int(bbox[3])), (0, 0, 240), 2)
-                    cv2.putText(plotted_img, f"NO-Hardhat {int(conf*100)}%", (int(bbox[0]), max(20, int(bbox[1]-6))), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 240), 2)
-            elif name in ['Safety Vest', 'Vest']:
-                is_valid_vest, hivis_ratio, mean_s = verify_safety_vest_color(img, bbox)
-                if not is_valid_vest:
-                    name = 'NO-Safety Vest'
-                    cv2.rectangle(plotted_img, (int(bbox[0]), int(bbox[1])), (int(bbox[2]), int(bbox[3])), (0, 0, 240), 2)
-                    cv2.putText(plotted_img, f"NO-Safety Vest (Shirt)", (int(bbox[0]), max(20, int(bbox[1]-6))), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 240), 2)
-            is_neg = name.lower().startswith(('no-', 'no ', 'no_')) or name.lower() in ['cap', 'caps', 'casual-hat']
-            det_item = {
-                'id': idx,
-                'class': name,
-                'confidence': round(conf * 100, 1),
-                'is_violation': is_neg,
-                'bbox': bbox
-            }
-            if cap_checked:
-                det_item['cap_score'] = cap_check_score
-                if is_cap:
-                    det_item['note'] = 'หมวกแก๊ป (Cap Detected)'
-            detections.append(det_item)
-            if is_neg:
-                violations.append(name)
-            elif any(k in name.lower() for k in ['hardhat', 'safety vest', 'vest']) or (name.lower() == 'mask' and current_settings.get('required_ppe', {}).get('mask', False)):
-                compliances.append(name)
-
-        # Fallback Verification: Ensure all detected workers have required PPE
-        inferred = verify_person_ppe_compliance(detections, img.shape)
-        for inf in inferred:
-            detections.append(inf)
-
-        # Suppress duplicate/overlapping boxes in the same category
-        detections = suppress_duplicates(detections, iou_thresh=0.25, io_min_thresh=0.45)
-
-        # Rebuild violations & compliances from cleanly de-duplicated detections
-        violations = [d['class'] for d in detections if d.get('is_violation')]
-        compliances = [d['class'] for d in detections if not d.get('is_violation') and any(k in d['class'].lower() for k in ['hardhat', 'safety vest', 'vest']) or (d['class'].lower() == 'mask' and current_settings.get('required_ppe', {}).get('mask', False))]
-
-        status = 'VIOLATION' if violations else ('COMPLIANT' if compliances else 'SCENE_ONLY')
-
-        _, buffer = cv2.imencode('.jpg', plotted_img, [cv2.IMWRITE_JPEG_QUALITY, 90])
-        b64_str = base64.b64encode(buffer).decode('utf-8')
-
-        _, raw_buffer = cv2.imencode('.jpg', img, [cv2.IMWRITE_JPEG_QUALITY, 90])
-        raw_b64_str = base64.b64encode(raw_buffer).decode('utf-8')
+        status, inference_ms, detections, b64_str, raw_b64_str = _run_slideshow_image_detection(img)
 
         return jsonify({
             'success': True,
@@ -1539,87 +1823,7 @@ def api_slideshow_upload():
         if model is None:
             load_model()
 
-        t0 = time.time()
-        ppe_ids = get_ppe_class_ids(model)
-        results = model(img, conf=0.20, iou=0.45, classes=ppe_ids, agnostic_nms=True) if ppe_ids else model(img, conf=0.20, iou=0.45, agnostic_nms=True)
-        inference_ms = (time.time() - t0) * 1000
-
-        plotted_img = results[0].plot(line_width=2)
-
-        # Merge Person backbone if model does not detect Person natively
-        has_native_person = any(c.lower() == 'person' for c in model.names.values())
-        if not has_native_person and person_detector is not None:
-            p_res = person_detector(img, classes=[0], conf=0.25, verbose=False)[0]
-            for pb in p_res.boxes:
-                pbx = [int(v) for v in pb.xyxy[0].cpu().numpy()]
-                pconf = float(pb.conf[0])
-                cv2.rectangle(plotted_img, (pbx[0], pbx[1]), (pbx[2], pbx[3]), (255, 140, 0), 2)
-                cv2.putText(plotted_img, f"Person {int(pconf*100)}%", (pbx[0], max(20, pbx[1]-6)),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 140, 0), 2)
-
-        detections = []
-        violations = []
-        compliances = []
-
-        for idx, b in enumerate(results[0].boxes):
-            cls_id = int(b.cls[0])
-            name = model.names[cls_id]
-            conf = float(b.conf[0])
-            bbox = [round(float(v), 1) for v in b.xyxy[0].tolist()]
-            cap_checked = False
-            cap_check_score = 0.0
-            if name == 'Hardhat':
-                cap_checked = True
-                is_cap, cap_conf = verify_cap_on_crop(img, bbox)
-                cap_check_score = round(cap_conf * 100, 1)
-                if is_cap:
-                    name = 'NO-Hardhat'
-                    conf = cap_conf
-                    cv2.rectangle(plotted_img, (int(bbox[0]), int(bbox[1])), (int(bbox[2]), int(bbox[3])), (0, 0, 240), 2)
-                    cv2.putText(plotted_img, f"NO-Hardhat {int(conf*100)}%", (int(bbox[0]), max(20, int(bbox[1]-6))), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 240), 2)
-            elif name in ['Safety Vest', 'Vest']:
-                is_valid_vest, hivis_ratio, mean_s = verify_safety_vest_color(img, bbox)
-                if not is_valid_vest:
-                    name = 'NO-Safety Vest'
-                    cv2.rectangle(plotted_img, (int(bbox[0]), int(bbox[1])), (int(bbox[2]), int(bbox[3])), (0, 0, 240), 2)
-                    cv2.putText(plotted_img, f"NO-Safety Vest (Shirt)", (int(bbox[0]), max(20, int(bbox[1]-6))), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 240), 2)
-            is_neg = name.lower().startswith(('no-', 'no ', 'no_')) or name.lower() in ['cap', 'caps', 'casual-hat']
-            det_item = {
-                'id': idx,
-                'class': name,
-                'confidence': round(conf * 100, 1),
-                'is_violation': is_neg,
-                'bbox': bbox
-            }
-            if cap_checked:
-                det_item['cap_score'] = cap_check_score
-                if is_cap:
-                    det_item['note'] = 'หมวกแก๊ป (Cap Detected)'
-            detections.append(det_item)
-            if is_neg:
-                violations.append(name)
-            elif any(k in name.lower() for k in ['hardhat', 'safety vest', 'vest']) or (name.lower() == 'mask' and current_settings.get('required_ppe', {}).get('mask', False)):
-                compliances.append(name)
-
-        # Fallback Verification: Ensure all detected workers have required PPE
-        inferred = verify_person_ppe_compliance(detections, img.shape)
-        for inf in inferred:
-            detections.append(inf)
-
-        # Suppress duplicate/overlapping boxes in the same category
-        detections = suppress_duplicates(detections, iou_thresh=0.25, io_min_thresh=0.45)
-
-        # Rebuild violations & compliances from cleanly de-duplicated detections
-        violations = [d['class'] for d in detections if d.get('is_violation')]
-        compliances = [d['class'] for d in detections if not d.get('is_violation') and any(k in d['class'].lower() for k in ['hardhat', 'safety vest', 'vest']) or (d['class'].lower() == 'mask' and current_settings.get('required_ppe', {}).get('mask', False))]
-
-        status = 'VIOLATION' if violations else ('COMPLIANT' if compliances else 'SCENE_ONLY')
-
-        _, buffer = cv2.imencode('.jpg', plotted_img, [cv2.IMWRITE_JPEG_QUALITY, 90])
-        b64_str = base64.b64encode(buffer).decode('utf-8')
-
-        _, raw_buffer = cv2.imencode('.jpg', img, [cv2.IMWRITE_JPEG_QUALITY, 90])
-        raw_b64_str = base64.b64encode(raw_buffer).decode('utf-8')
+        status, inference_ms, detections, b64_str, raw_b64_str = _run_slideshow_image_detection(img)
 
         return jsonify({
             'success': True,
