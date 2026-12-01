@@ -214,26 +214,39 @@
   }
 
   .ok-gesture-hint {
-    margin-top: 1.35rem;
+    margin-top: 1.5rem;
     width: 100%;
     max-width: 320px;
     display: flex;
     align-items: center;
-    gap: 0.85rem;
-    padding: 0.7rem 1rem;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.02);
-    border: 1px solid var(--border-color);
+    gap: 0.95rem;
+    padding: 0.8rem 1.05rem;
+    border-radius: 14px;
+    background: rgba(22, 27, 34, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.12);
     color: var(--text-gray);
-    transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+    transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
   }
   .ok-gesture-hint.detecting {
-    border-color: rgba(46, 160, 67, 0.65);
-    background: rgba(46, 160, 67, 0.1);
+    border-color: rgba(46, 160, 67, 0.8);
+    background: rgba(46, 160, 67, 0.14);
+    box-shadow: 0 0 24px rgba(46, 160, 67, 0.2);
     color: #ffffff;
   }
   .ok-gesture-hint.unavailable {
     opacity: 0.65;
+  }
+
+  .sr-only-progress {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 
   .progress-ring-wrapper {
@@ -241,88 +254,84 @@
     display: grid;
     place-items: center;
     flex-shrink: 0;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.04);
   }
-  progress.progress-ring {
-    --size: 36px;
-    --thickness: 2.5px;
-    --track-color: rgba(255, 255, 255, 0.1);
-    --fill-color: #2ea043;
+  .ok-gesture-hint.detecting .progress-ring-wrapper {
+    background: rgba(46, 160, 67, 0.14);
+  }
+  .progress-ring-visual {
+    --size: 50px;
+    --thickness: 4px;
+    --track-color: rgba(255, 255, 255, 0.2);
+    --fill-color: #3fb950;
     --value: 0;
     width: var(--size);
     height: var(--size);
     border-radius: 50%;
-    appearance: none;
     background: conic-gradient(
       var(--fill-color) calc(var(--value) * 1%),
       var(--track-color) 0
     );
-    background-clip: border-area;
-    border: var(--thickness) solid transparent;
-    background-origin: border-box;
+    -webkit-mask-image: radial-gradient(
+      closest-side,
+      transparent calc(100% - var(--thickness)),
+      black calc(100% - var(--thickness) + 0.75px)
+    );
+    mask-image: radial-gradient(
+      closest-side,
+      transparent calc(100% - var(--thickness)),
+      black calc(100% - var(--thickness) + 0.75px)
+    );
     transition: --value 0s linear;
   }
   @media (prefers-reduced-motion: no-preference) {
-    progress.progress-ring {
+    .progress-ring-visual {
       transition-duration: 0.12s;
     }
   }
   @media (forced-colors: active) {
-    progress.progress-ring {
+    .progress-ring-visual {
       forced-color-adjust: none;
       --fill-color: CanvasText;
       --track-color: Canvas;
     }
-  }
-  @supports not (background-clip: border-area) {
-    progress.progress-ring {
-      mask-image: radial-gradient(
-        transparent calc(50% - var(--thickness)),
-        black calc(50% - var(--thickness) + 0.5px)
-      );
-      border: 0;
-    }
-  }
-  progress.progress-ring[value="100"] {
-    --fill-color: #3fb950;
-  }
-  progress.progress-ring::-webkit-progress-bar,
-  progress.progress-ring::-webkit-progress-value,
-  progress.progress-ring::-moz-progress-bar,
-  progress.progress-ring::slider-fill {
-    display: none;
-    background: none;
   }
   .progress-ring-content {
     position: absolute;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--text-gray);
+    color: #f0f6fc;
     pointer-events: none;
-    transition: color 0.2s ease;
+    transition: color 0.2s ease, transform 0.2s ease;
   }
   .ok-gesture-hint.detecting .progress-ring-content {
-    color: #3fb950;
+    color: #56d364;
+    transform: scale(1.06);
   }
   .ok-gesture-text {
     text-align: left;
-    line-height: 1.35;
+    line-height: 1.4;
     min-width: 0;
   }
   .ok-gesture-text strong {
     display: block;
     color: var(--text-white);
-    font-size: 0.875rem;
+    font-size: 0.95rem;
     font-weight: 600;
     letter-spacing: -0.01em;
   }
   .ok-gesture-text span {
     display: block;
-    font-size: 0.78rem;
-    color: var(--text-gray);
+    font-size: 0.82rem;
+    color: #9ea7b3;
   }
   .ok-gesture-hint.detecting .ok-gesture-text span {
     color: #7ee787;
+    font-weight: 500;
   }
 
   /* Container for Active Inspection Steps */
@@ -915,13 +924,15 @@
         <!-- คำแนะนำการสั่งงานด้วยท่ามือ OK หน้ากล้อง -->
         <div class="ok-gesture-hint" id="okGestureHint">
           <div class="progress-ring-wrapper">
-            <progress value="0" max="100" aria-label="ความคืบหน้าการทำท่ามือ OK เพื่อเริ่มตรวจ" aria-valuetext="พร้อมตรวจจับท่ามือ OK" class="progress-ring" id="okGestureProgress"></progress>
+            <progress value="0" max="100" aria-label="ความคืบหน้าการทำท่ามือ OK เพื่อเริ่มตรวจ" aria-valuetext="พร้อมตรวจจับท่ามือ OK" class="sr-only-progress" id="okGestureProgress"></progress>
+            <div class="progress-ring-visual" id="okGestureRingVisual" aria-hidden="true"></div>
             <div class="progress-ring-content" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="7.5" cy="13" r="2.75"></circle>
-                <path d="M11 11.5V4.5a1.25 1.25 0 0 1 2.5 0v6.5"></path>
-                <path d="M13.5 10.5V5.5a1.25 1.25 0 0 1 2.5 0v6"></path>
-                <path d="M16 11.5V8a1.25 1.25 0 0 1 2.5 0v5.5c0 3.5-2.5 6.5-6.5 6.5H10a4 4 0 0 1-3.5-2.1"></path>
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12.5 11V4.5a1.5 1.5 0 0 1 3 0V11" fill="currentColor" fill-opacity="0.14"></path>
+                <path d="M15.5 11V6a1.5 1.5 0 0 1 3 0v6.5" fill="currentColor" fill-opacity="0.14"></path>
+                <path d="M18.5 12V8.5a1.5 1.5 0 0 1 3 0V15a6.5 6.5 0 0 1-6.5 6.5h-2.2a5.5 5.5 0 0 1-4.9-3l-2.2-3.9a1.4 1.4 0 0 1 2.3-1.5l1.3 1.3"></path>
+                <circle cx="8" cy="11.5" r="3" fill="currentColor" fill-opacity="0.18"></circle>
+                <path d="M10.8 10.5L12.5 8"></path>
               </svg>
             </div>
           </div>
@@ -1519,6 +1530,7 @@
     function setOkProgress(pct, isDetecting, subMsg) {
       const clamped = Math.max(0, Math.min(100, Math.round(pct)));
       const prog = document.getElementById('okGestureProgress');
+      const ringVisual = document.getElementById('okGestureRingVisual');
       const hint = document.getElementById('okGestureHint');
       const sub = document.getElementById('okGestureSub');
       const magnetBtn = document.getElementById('magnetBtn');
@@ -1526,8 +1538,10 @@
       if (prog) {
         prog.setAttribute('value', String(clamped));
         prog.value = clamped;
-        prog.style.setProperty('--value', String(clamped));
         prog.setAttribute('aria-valuetext', isDetecting ? `กำลังยืนยันท่า OK ${clamped}%` : 'พร้อมตรวจจับท่ามือ OK');
+      }
+      if (ringVisual) {
+        ringVisual.style.setProperty('--value', String(clamped));
       }
       if (hint) hint.classList.toggle('detecting', isDetecting);
       if (sub && subMsg) sub.innerText = subMsg;
