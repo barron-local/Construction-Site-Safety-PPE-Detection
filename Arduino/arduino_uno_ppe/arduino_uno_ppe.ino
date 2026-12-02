@@ -1,7 +1,7 @@
 #include <Servo.h>
 
 const bool USE_TOWER_LIGHT = true;
-const bool USE_SERVO_GATE  = false;
+const bool USE_SERVO_GATE  = true;
 
 const int PIN_RED     = 12;
 const int PIN_YELLOW  = 13;
@@ -68,10 +68,7 @@ void loop() {
   if (Serial.available()) {
     char cmd = Serial.read();
 
-    if (cmd == 'P') {
-      Serial.println("PONG");
-    }
-    else if (cmd == '1') {
+    if (cmd == '1') {
       setLights(false, false, true);
       setBuzzer(true, 250);
       setGate(true);
