@@ -782,7 +782,7 @@ def generate_frames(clean=False):
             # ตรวจสอบรหัสพนักงาน: หากระบุรหัสมา จะต้องมีอยู่จริงในฐานข้อมูลเท่านั้น
             is_valid_emp = checklog.employee_exists(emp_now['code']) if emp_now else True
             person_dets = [d for d in stabilized_dets if d.get('class', '').lower() == 'person']
-            if len(person_dets) > 1 and not face_cascade.empty():
+            if len(person_dets) > 1 and (frame_count % 4 == 0) and not face_cascade.empty():
                 gray_face = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
                 fh, fw = gray_face.shape[:2]
                 for d in person_dets:
@@ -792,7 +792,10 @@ def generate_frames(clean=False):
                     head_y2 = py1 + max(1, int((py2 - py1) * 0.45))
                     roi = gray_face[py1:head_y2, px1:px2]
                     if roi.size > 0 and roi.shape[0] >= 24 and roi.shape[1] >= 24:
-                        faces = face_cascade.detectMultiScale(roi, scaleFactor=1.15, minNeighbors=4, minSize=(20, 20))
+                        if roi.shape[1] > 160:
+                            scale = 160.0 / roi.shape[1]
+                            roi = cv2.resize(roi, (160, max(24, int(roi.shape[0] * scale))), interpolation=cv2.INTER_LINEAR)
+                        faces = face_cascade.detectMultiScale(roi, scaleFactor=1.2, minNeighbors=3, minSize=(16, 16))
                         d['facing_camera'] = len(faces) > 0
                     else:
                         d['facing_camera'] = False
