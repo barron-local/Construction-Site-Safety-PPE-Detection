@@ -12,8 +12,8 @@ const int PIN_SERVO   = 9;
 const int GATE_CLOSE_ANGLE = 0;
 const int GATE_OPEN_ANGLE  = 90;
 
-const int RELAY_ON  = LOW;
-const int RELAY_OFF = HIGH;
+const int RELAY_ON  = HIGH;
+const int RELAY_OFF = LOW;
 
 Servo gateServo;
 unsigned long buzzerOffAt = 0;
