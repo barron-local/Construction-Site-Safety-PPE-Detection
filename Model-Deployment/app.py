@@ -719,7 +719,7 @@ def generate_frames(clean=False):
                     cls = int(box.cls[0])
                     class_name = model.names[cls]
                     b_int = [int(x1), int(y1), int(x2), int(y2)]
-                    if class_name.lower().replace('_', '').replace('-', '') in ['hardhat', 'helmet'] and conf < 0.52:
+                    if class_name.lower().replace('_', '').replace('-', '') in ['hardhat', 'helmet'] and conf < 0.65:
                         if get_helmet_detection_mode() == 'color_assist':
                             has_helmet_color, _ = verify_helmet_color_cue(frame, b_int)
                             if not has_helmet_color:
