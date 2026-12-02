@@ -674,6 +674,7 @@ def generate_frames(clean=False):
     frame_count = 0
     qr_standard = cv2.QRCodeDetector()
     qr_aruco = cv2.QRCodeDetectorAruco() if hasattr(cv2, 'QRCodeDetectorAruco') else qr_standard
+    face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
     
     while streaming:
         try:
@@ -780,6 +781,22 @@ def generate_frames(clean=False):
             emp_now = recorder.current()
             # ตรวจสอบรหัสพนักงาน: หากระบุรหัสมา จะต้องมีอยู่จริงในฐานข้อมูลเท่านั้น
             is_valid_emp = checklog.employee_exists(emp_now['code']) if emp_now else True
+            person_dets = [d for d in stabilized_dets if d.get('class', '').lower() == 'person']
+            if len(person_dets) > 1 and not face_cascade.empty():
+                gray_face = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                fh, fw = gray_face.shape[:2]
+                for d in person_dets:
+                    px1, py1, px2, py2 = [int(v) for v in d['bbox']]
+                    px1, py1 = max(0, px1), max(0, py1)
+                    px2, py2 = min(fw, px2), min(fh, py2)
+                    head_y2 = py1 + max(1, int((py2 - py1) * 0.45))
+                    roi = gray_face[py1:head_y2, px1:px2]
+                    if roi.size > 0 and roi.shape[0] >= 24 and roi.shape[1] >= 24:
+                        faces = face_cascade.detectMultiScale(roi, scaleFactor=1.15, minNeighbors=4, minSize=(20, 20))
+                        d['facing_camera'] = len(faces) > 0
+                    else:
+                        d['facing_camera'] = False
+
             kiosk_state = kiosk.update(stabilized_dets, frame.shape, current_settings, is_valid_employee=is_valid_emp)
             # สแกน QR Code เฉพาะเมื่ออยู่ในขั้นตอน 'ระบุตัวตน' (kiosk.is_qr_enabled())
             # ใช้ Dual-Engine (Standard + ArUco SOTA) + Multi-scale Contrast Enhancement ให้อ่านติดทันทีใน 0.05 วินาที

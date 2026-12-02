@@ -101,8 +101,8 @@ class KioskSession:
         self._clear_tally()
         self.start = now
 
-    def _subject(self, dets, frame_h, cfg):
-        best, best_area, too_small, n = None, 0, False, 0
+    def _subject(self, dets, frame_h, cfg, frame_w=None):
+        best, best_score, too_small, n = None, 0.0, False, 0
         for d in dets:
             if d['class'].lower() != 'person' or d['confidence'] < cfg['person_conf_min']:
                 continue
@@ -112,8 +112,14 @@ class KioskSession:
                 continue
             n += 1
             area = (x2 - x1) * (y2 - y1)
-            if area > best_area:
-                best, best_area = d, area
+            center_w = 1.0
+            if frame_w and frame_w > 0:
+                cx = (x1 + x2) * 0.5
+                center_w = 1.0 - 0.4 * min(1.0, abs(cx - frame_w * 0.5) / (frame_w * 0.5))
+            facing_w = 2.0 if d.get('facing_camera') else 1.0
+            score = area * center_w * facing_w
+            if score > best_score:
+                best, best_score = d, score
         return best, too_small, n
 
     def _tally(self, dets, subject, cfg):
@@ -200,7 +206,8 @@ class KioskSession:
         req_cfg = s.get('required_ppe') or {'helmet': True, 'vest': True}
         required = [k for k in ORDER if req_cfg.get(k)]
         with self.lock:
-            subject, too_small, n = self._subject(detections, frame_shape[0], cfg)
+            frame_w = frame_shape[1] if len(frame_shape) > 1 else None
+            subject, too_small, n = self._subject(detections, frame_shape[0], cfg, frame_w=frame_w)
             crowded = n > 1  # มีคนใกล้กล้องมากกว่าหนึ่งคน
             present = subject is not None
             if present:
