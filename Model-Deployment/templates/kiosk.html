@@ -1522,7 +1522,8 @@
     // =========================================================================
     // OK Hand Gesture (👌) Detection -> Automatically clicks #magnetBtn
     // =========================================================================
-    const OK_HOLD_MS = 650;          // Hold OK sign for 0.65s to confirm
+    const OK_HOLD_MS = {{ ok_hold_ms|default(900) }};
+    const OK_HAND_CONFIDENCE = {{ ok_hand_confidence|default(0.7) }};
     const OK_GRACE_MS = 260;         // Brief frame-drop tolerance
     const OK_DETECT_INTERVAL_MS = 150;
     const OK_COOLDOWN_MS = 2200;
@@ -1640,8 +1641,8 @@
             baseOptions: { modelAssetPath: modelUrl, delegate: 'GPU' },
             runningMode: 'VIDEO',
             numHands: 1,
-            minHandDetectionConfidence: 0.55,
-            minHandPresenceConfidence: 0.55,
+            minHandDetectionConfidence: OK_HAND_CONFIDENCE,
+            minHandPresenceConfidence: OK_HAND_CONFIDENCE,
             minTrackingConfidence: 0.5
           });
         } catch (gpuErr) {
@@ -1649,8 +1650,8 @@
             baseOptions: { modelAssetPath: modelUrl, delegate: 'CPU' },
             runningMode: 'VIDEO',
             numHands: 1,
-            minHandDetectionConfidence: 0.55,
-            minHandPresenceConfidence: 0.55,
+            minHandDetectionConfidence: OK_HAND_CONFIDENCE,
+            minHandPresenceConfidence: OK_HAND_CONFIDENCE,
             minTrackingConfidence: 0.5
           });
         }

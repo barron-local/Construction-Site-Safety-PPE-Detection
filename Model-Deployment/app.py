@@ -64,6 +64,8 @@ DEFAULT_SETTINGS = {
     'save_fail_image': True,  # บันทึกภาพถ่ายลงฐานข้อมูลเมื่อผลตรวจไม่ผ่าน (True/False)
     'show_test_scenarios': False,  # ควบคุมการแสดงผลแถบเลือกภาพทดสอบจำลองบนหน้า /kiosk
     'ok_gesture_enabled': True,  # เปิด/ปิดการทำท่า OK หน้ากล้องเพื่อกดเริ่มตรวจบนหน้า /kiosk
+    'ok_hold_ms': 900,           # ระยะเวลาค้างท่า OK (มิลลิวินาที)
+    'ok_hand_confidence': 0.7,   # ความมั่นใจขั้นต่ำในการตรวจจับมือท่า OK (0.3 - 0.95)
     'line_notify': {
         'enabled': True,
         'channel_token': 'M1HjE50YXcJSL2hj6sNPqSdAveY8+SZ7FCav7MRBKOwXexzGqytHsDYQRr9GtyfQKG7rhffbmaH3OdfVMV0ZMnqvaDpcz0kiYzm3IPPh2pXuQaXa5x8aqoKHDl9tR8xRIEEpqBTu+wQC+0pbVyZCtgdB04t89/1O/w1cDnyilFU=',
@@ -930,7 +932,9 @@ def kiosk_page():
     req_ppe = current_settings.get('required_ppe', {})
     mask_required = bool(req_ppe.get('mask', False))
     ok_gesture_enabled = current_settings.get('ok_gesture_enabled', True) is not False
-    return render_template('kiosk.html', mask_required=mask_required, ok_gesture_enabled=ok_gesture_enabled)
+    ok_hold_ms = int(current_settings.get('ok_hold_ms', 900))
+    ok_hand_confidence = float(current_settings.get('ok_hand_confidence', 0.7))
+    return render_template('kiosk.html', mask_required=mask_required, ok_gesture_enabled=ok_gesture_enabled, ok_hold_ms=ok_hold_ms, ok_hand_confidence=ok_hand_confidence)
 
 @app.route('/kiosk_preview')
 def kiosk_preview_page():
