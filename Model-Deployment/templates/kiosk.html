@@ -1518,7 +1518,7 @@
     // =========================================================================
     const OK_HOLD_MS = 650;          // Hold OK sign for 0.65s to confirm
     const OK_GRACE_MS = 260;         // Brief frame-drop tolerance
-    const OK_DETECT_INTERVAL_MS = 110;
+    const OK_DETECT_INTERVAL_MS = 150;
     const OK_COOLDOWN_MS = 2200;
 
     let okGestureEnabled = {{ 'true' if ok_gesture_enabled is not defined or ok_gesture_enabled else 'false' }};
@@ -1633,7 +1633,7 @@
           handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
             baseOptions: { modelAssetPath: modelUrl, delegate: 'GPU' },
             runningMode: 'VIDEO',
-            numHands: 2,
+            numHands: 1,
             minHandDetectionConfidence: 0.55,
             minHandPresenceConfidence: 0.55,
             minTrackingConfidence: 0.5
@@ -1642,7 +1642,7 @@
           handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
             baseOptions: { modelAssetPath: modelUrl, delegate: 'CPU' },
             runningMode: 'VIDEO',
-            numHands: 2,
+            numHands: 1,
             minHandDetectionConfidence: 0.55,
             minHandPresenceConfidence: 0.55,
             minTrackingConfidence: 0.5
