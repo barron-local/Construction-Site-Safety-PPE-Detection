@@ -1320,12 +1320,6 @@
         const res = await fetch('/api/kiosk_state');
         if (!res.ok) throw new Error('Network error');
         const s = await res.json();
-
-        // Hardware heartbeat check: show warning overlay if board is powered off / disconnected
-        const hwOverlay = document.getElementById('hardwareOfflineOverlay');
-        if (hwOverlay && s.hardware) {
-          hwOverlay.style.display = s.hardware.connected ? 'none' : 'flex';
-        }
         
         // Update employee info if present
         if (s.employee && s.employee.code) {
@@ -1763,10 +1757,5 @@
     setInterval(poll, 250);
     poll();
   </script>
-  <div id="hardwareOfflineOverlay" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(15,23,42,0.92); backdrop-filter:blur(8px); flex-direction:column; align-items:center; justify-content:center; text-align:center; color:#fff; padding:24px;">
-    <div style="font-size:64px; margin-bottom:16px;">⚠️</div>
-    <div style="font-size:32px; font-weight:700; color:#f87171; margin-bottom:10px;">ระบบปิดอยู่</div>
-    <div style="font-size:18px; color:#cbd5e1; max-width:480px;">ไม่ได้เชื่อมต่อบอร์ดควบคุม (สวิตช์อาจถูกปิดอยู่) กรุณาเปิดสวิตช์เพื่อใช้งานระบบต่อ</div>
-  </div>
 </body>
 </html>

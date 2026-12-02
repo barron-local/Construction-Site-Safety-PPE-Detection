@@ -73,28 +73,7 @@ class HardwareLink:
                         print(f'[Hardware] connected: {port}')
                     except Exception as e:
                         print(f'[Hardware] cannot open {port}: {e}')
-                time.sleep(3)
-            else:
-                # Heartbeat ping: verify board is still powered and responsive
-                try:
-                    with self.lock:
-                        if self.ser is not None:
-                            self.ser.reset_input_buffer()
-                            self.ser.write(b'P\n')
-                            self.ser.flush()
-                            resp = self.ser.readline().decode(errors='ignore').strip()
-                            if resp != 'PONG':
-                                raise IOError(f'Unexpected ping response: {resp!r}')
-                except Exception as e:
-                    print(f'[Hardware] disconnected ({e})')
-                    with self.lock:
-                        try:
-                            if self.ser is not None:
-                                self.ser.close()
-                        except Exception:
-                            pass
-                        self.ser, self.port = None, None
-                time.sleep(2)
+            time.sleep(3)
 
     def _flush(self):
         if self.ser and self.want and not self.sent:
