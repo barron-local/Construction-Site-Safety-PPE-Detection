@@ -1624,11 +1624,11 @@
       if (handLandmarker || gestureModelLoading) return;
       gestureModelLoading = true;
       try {
-        const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs');
+        const vision = await import('/static/mediapipe/vision_bundle.mjs');
         const fileset = await vision.FilesetResolver.forVisionTasks(
-          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm'
+          '/static/mediapipe/wasm'
         );
-        const modelUrl = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+        const modelUrl = '/static/mediapipe/hand_landmarker.task';
         try {
           handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
             baseOptions: { modelAssetPath: modelUrl, delegate: 'GPU' },
