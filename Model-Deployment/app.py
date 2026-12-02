@@ -1,6 +1,7 @@
 from flask import Flask, render_template, Response, jsonify, request, send_file, redirect, make_response
 from flask_socketio import SocketIO, emit
 import cv2
+import numpy as np
 from ultralytics import YOLO
 import sqlite3
 from datetime import datetime, timedelta
@@ -340,18 +341,21 @@ def verify_helmet_color_cue(img, bbox):
         if yellow_ratio >= 0.26 and center_yellow_ratio >= 0.30:
             return True, 'yellow'
 
-        # White safety helmet HSV range (high brightness, low saturation)
-        white_crown = cv2.inRange(hsv_crown, (0, 0, 175), (180, 58, 255))
-        bright_white_crown = cv2.inRange(hsv_crown, (0, 0, 200), (180, 42, 255))
-        white_center = cv2.inRange(hsv_center, (0, 0, 175), (180, 58, 255))
+        # White safety helmet HSV range (high brightness, low saturation; exclude warm beige/cream caps)
+        white_crown = cv2.inRange(hsv_crown, (0, 0, 178), (180, 36, 255))
+        bright_white_crown = cv2.inRange(hsv_crown, (0, 0, 195), (180, 28, 255))
+        white_center = cv2.inRange(hsv_center, (0, 0, 178), (180, 34, 255))
         dark_center = cv2.inRange(hsv_center, (0, 0, 0), (180, 255, 75))
         skin_center = cv2.inRange(hsv_center, (0, 40, 80), (18, 175, 235))
+        beige_center = cv2.inRange(hsv_center, (0, 24, 100), (28, 175, 255))
 
         white_ratio = cv2.countNonZero(white_crown) / crown_area
         bright_white_ratio = cv2.countNonZero(bright_white_crown) / crown_area
         center_white_ratio = cv2.countNonZero(white_center) / center_area
         center_dark_ratio = cv2.countNonZero(dark_center) / center_area
         center_skin_ratio = cv2.countNonZero(skin_center) / center_area
+        center_beige_ratio = cv2.countNonZero(beige_center) / center_area
+        center_mean_s = float(np.mean(hsv_center[:, :, 1]))
 
         if (
             white_ratio >= 0.30
@@ -359,6 +363,8 @@ def verify_helmet_color_cue(img, bbox):
             and bright_white_ratio >= 0.14
             and center_dark_ratio <= 0.28
             and center_skin_ratio <= 0.22
+            and center_beige_ratio <= 0.22
+            and center_mean_s <= 28.0
         ):
             return True, 'white'
     except Exception:
@@ -409,7 +415,7 @@ def evaluate_headwear_detection(img, head_box, current_class='Hardhat', conf=0.0
     if is_positive_cls:
         # Color-confirmed hardhats require stronger cap evidence to override into NO-Hardhat
         if has_helmet_color:
-            is_cap = (max_c >= 0.85 and max_c > max_h and max_c > max_no_h and max_h < 0.20)
+            is_cap = (max_c >= 0.72 and max_c > (max_h + 0.10) and max_c > max_no_h)
         else:
             is_cap = (max_c >= 0.62 and max_c > max_h and max_c > max_no_h)
         if is_cap:

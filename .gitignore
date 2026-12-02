@@ -1,4 +1,7 @@
 /.venv
+/python_portable
+/portable_env
+/packages_cache
 *__pycache__
 /Model-Deployment/snapshots
 /Model-Deployment/detections.db
