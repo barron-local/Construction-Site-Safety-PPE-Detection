@@ -3,10 +3,10 @@
 const bool USE_TOWER_LIGHT = true;
 const bool USE_SERVO_GATE  = false;
 
-const int PIN_GREEN   = 4;
-const int PIN_YELLOW  = 3;
-const int PIN_RED     = 2;
-const int PIN_BUZZER  = 5;
+const int PIN_RED     = 12;
+const int PIN_YELLOW  = 13;
+const int PIN_GREEN   = 14;
+const int PIN_BUZZER  = 15;
 const int PIN_SERVO   = 9;
 
 const int GATE_CLOSE_ANGLE = 0;
