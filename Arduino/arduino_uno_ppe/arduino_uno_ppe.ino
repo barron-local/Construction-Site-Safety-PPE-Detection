@@ -88,7 +88,10 @@ void loop() {
   if (Serial.available()) {
     char cmd = Serial.read();
 
-    if (cmd == '1') {
+    if (cmd == 'P') {
+      Serial.println("PONG");
+    }
+    else if (cmd == '1') {
       // ผ่าน (PASS): ไฟเขียวติด + เสียง Beep สั้น 1 ครั้ง + เปิดไม้กั้น
       setLights(false, false, true);
       setBuzzer(true, 250);
