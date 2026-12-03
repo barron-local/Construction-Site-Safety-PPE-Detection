@@ -11,7 +11,7 @@ ORDER = ['helmet', 'vest', 'mask']
 
 # ปรับค่าได้ที่นี่ หรือใส่ใน settings.json เป็น kiosk_<ชื่อ> เช่น kiosk_check_seconds
 DEFAULTS = dict(
-    check_seconds=4.0,       # เวลาตรวจต่อรอบ
+    check_seconds=3.0,       # เวลาตรวจต่อรอบ
     pass_hold=4.0,           # แสดง "ผ่าน" 4 วินาที แล้วกลับสู่หน้าพร้อมตรวจ
     fail_hold=4.0,           # แสดง "ไม่ผ่าน" 4 วินาที แล้วกลับสู่หน้าพร้อมตรวจ
     leave_seconds=2.0,       # ไม่เห็นคนกี่วินาทีถึงกลับไปรอคนถัดไป

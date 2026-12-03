@@ -674,7 +674,11 @@ def generate_frames(clean=False):
     frame_count = 0
     qr_standard = cv2.QRCodeDetector()
     qr_aruco = cv2.QRCodeDetectorAruco() if hasattr(cv2, 'QRCodeDetectorAruco') else qr_standard
-    face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+    face_cascade = (
+        cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+        if hasattr(cv2, 'CascadeClassifier') and hasattr(cv2, 'data')
+        else None
+    )
     
     while streaming:
         try:

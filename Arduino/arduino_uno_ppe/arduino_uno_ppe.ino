@@ -7,10 +7,10 @@ const int PIN_RED     = 12;
 const int PIN_YELLOW  = 13;
 const int PIN_GREEN   = 14;
 const int PIN_BUZZER  = 15;
-const int PIN_SERVO   = 9;
+const int PIN_SERVO   = 4;
 
-const int GATE_CLOSE_ANGLE = 0;
-const int GATE_OPEN_ANGLE  = 90;
+const int GATE_CLOSE_ANGLE = 40;
+const int GATE_OPEN_ANGLE  = 140;
 
 const int RELAY_ON  = HIGH;
 const int RELAY_OFF = LOW;
@@ -18,6 +18,12 @@ const int RELAY_OFF = LOW;
 Servo gateServo;
 unsigned long buzzerOffAt = 0;
 bool buzzerActive = false;
+
+bool gateIsOpen = false;
+bool servoMoving = false;
+unsigned long servoDetachAt = 0;
+unsigned long lastGateMoveAt = 0;
+const unsigned long GATE_COOLDOWN_MS = 1000;
 
 void setBuzzer(bool on, unsigned long durationMs = 2000) {
   digitalWrite(PIN_BUZZER, on ? RELAY_ON : RELAY_OFF);
@@ -34,9 +40,21 @@ void setLights(bool red, bool yellow, bool green) {
   digitalWrite(PIN_GREEN,  green  ? RELAY_ON : RELAY_OFF);
 }
 
-void setGate(bool open) {
+void setGate(bool open, bool force = false) {
   if (!USE_SERVO_GATE) return;
+  if (!force && open == gateIsOpen) return;
+  unsigned long now = millis();
+  if (!force && (now - lastGateMoveAt) < GATE_COOLDOWN_MS) return;
+
+  gateIsOpen = open;
+  lastGateMoveAt = now;
+
+  if (!gateServo.attached()) {
+    gateServo.attach(PIN_SERVO, 600, 2400);
+  }
   gateServo.write(open ? GATE_OPEN_ANGLE : GATE_CLOSE_ANGLE);
+  servoMoving = true;
+  servoDetachAt = now + 650;
 }
 
 void setup() {
@@ -51,8 +69,7 @@ void setup() {
   digitalWrite(PIN_BUZZER, RELAY_OFF);
 
   if (USE_SERVO_GATE) {
-    gateServo.attach(PIN_SERVO);
-    setGate(false);
+    setGate(false, true);
   }
 
   setLights(false, true, false);
@@ -63,6 +80,11 @@ void setup() {
 void loop() {
   if (buzzerActive && (long)(millis() - buzzerOffAt) >= 0) {
     setBuzzer(false);
+  }
+
+  if (servoMoving && (long)(millis() - servoDetachAt) >= 0) {
+    gateServo.detach();
+    servoMoving = false;
   }
 
   if (Serial.available()) {
