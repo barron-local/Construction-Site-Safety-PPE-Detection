@@ -70,6 +70,16 @@ The model was trained on a local machine with an **NVIDIA RTX 5060 Ti (16GB VRAM
 
 **Note:** This repository contains all results, visualizations, trained models, inference code, and comprehensive deployment infrastructure for production-ready PPE detection.
 
+### Latest Kiosk & Anti-Cheat Features
+- **Multi-Model Support & Playground**: Switch between `YOLOv8s Master`, `YOLO11m SOTA`, `YOLO11x Enterprise`, and `SafeSight 19-Class` in `/admin`, or compare all models side-by-side in Model Playground.
+- **Anti-Cheat PPE Verification**:
+  - **YOLO11-Pose (17-Keypoint)**: Rejects hardhats held in hand/at waist and folded vests held on one side of the chest.
+  - **Bilateral Hi-Vis Vest Check**: Requires high-visibility safety vest colors on both left and right edges (35% each) of the torso box.
+  - **Color-Assisted Helmet Mode**: Optional HSV/LAB fallback for white/yellow hardhats.
+- **Kiosk Primary Subject Lock (`single` mode)**: Locks onto the closest, most centered person (`area_ratio * center_bias`) and filters out background passersby and their PPE.
+- **Face ID & Anti-Spoofing**: InsightFace (`buffalo_l`) + MiniFASNetV2 liveness detection alongside QR code check-in.
+- **Touchless Hand Gesture Start**: MediaPipe HandLandmarker (21 landmarks + joint-angle verification) configurable in `/admin` (`OK 👌`, `Thumb Up 👍`, or `Open Palm ✋`).
+
 ## Project Structure & Folders
 
 ### **Model-Training/** - Training Infrastructure & Dataset
