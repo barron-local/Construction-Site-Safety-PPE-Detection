@@ -421,6 +421,7 @@
     <button class="tab-btn" onclick="switchTab('emp')">จัดการพนักงาน (Employees)</button>
     <button class="tab-btn" onclick="switchTab('line')">แจ้งเตือน LINE Bot</button>
     <button class="tab-btn" onclick="switchTab('discord')">แจ้งเตือน Discord</button>
+    <button class="tab-btn" onclick="switchTab('playground')">ทดสอบโมเดล (Playground)</button>
   </div>
 </div>
 
@@ -508,6 +509,14 @@
               <option value="gpu">GPU</option>
               <option value="cpu">CPU</option>
             </select>
+          </div>
+
+          <div class="form-group">
+            <label for="fp16Select">โหมดเร่งความเร็ว GPU FP16 (Half-Precision):</label>
+            <select id="fp16Select" onchange="switchFp16Quick(this.value)">
+              <option value="true">เปิดใช้งาน FP16 (เร็วขึ้น ~2 เท่าเมื่อใช้ GPU)</option>
+              <option value="false">ปิดใช้งาน (ใช้ FP32 มาตรฐาน)</option>
+            </select>
             <div class="form-hint">เลือกใช้การ์ดจอแยกหรือโปรเซสเซอร์ในการรัน AI ตรวจจับ</div>
           </div>
 
@@ -543,6 +552,14 @@
             </label>
             <div class="form-hint">เปิดเพื่อให้ทำท่า OK หน้ากล้องบนหน้า <code>/kiosk</code> แล้วกดเริ่มตรวจอัตโนมัติ (ปิดไว้หากต้องการให้กดปุ่มเริ่มบนหน้าจอเท่านั้น)</div>
             <div style="display: flex; gap: 1.25rem; flex-wrap: wrap; margin-top: .65rem;">
+              <label style="font-weight: normal; font-size: 0.9rem;">
+                รูปแบบท่ามือ:
+                <select id="okGestureType" class="form-control" style="display: inline-block; width: auto; min-width: 190px; margin-left: .4rem;" onchange="switchOkGestureQuick()">
+                  <option value="ok">👌 ท่า OK (จีบนิ้วโป้ง-ชี้)</option>
+                  <option value="thumb_up">👍 ท่ายกนิ้วโป้ง (Thumb Up)</option>
+                  <option value="open_palm">✋ ท่าแบมือ (Open Palm)</option>
+                </select>
+              </label>
               <label style="font-weight: normal; font-size: 0.9rem;">
                 เวลาค้างท่า OK (ms):
                 <input type="number" id="okHoldMs" min="300" max="3000" step="50" value="900" style="width: 90px; margin-left: .35rem;">
@@ -914,6 +931,24 @@
         </form>
       </section>
     </div>
+  </div>
+
+  <!-- TAB: Model Playground -->
+  <div id="pane-playground" class="tab-pane">
+    <section>
+      <h2>ทดสอบและเปรียบเทียบโมเดล (Model Playground)</h2>
+      <div class="form-group">
+        <label style="font-weight:600;">อัปโหลดรูปภาพ หรือ ใส่ URL รูปภาพ เพื่อทดสอบการวาดกรอบและเปรียบเทียบทุกโมเดล:</label>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.5rem;">
+          <input type="file" id="modelTestFile" accept="image/*" style="flex:1; min-width:180px;">
+          <input type="text" id="modelTestUrl" placeholder="หรือวาง URL รูปภาพ (https://...)" style="flex:1; min-width:220px; padding:0.45rem 0.65rem; border:1px solid var(--line); border-radius:6px;">
+          <button type="button" class="btn btn-primary" onclick="runModelDrawTest()">ทดสอบโมเดลที่เลือกอยู่</button>
+          <button type="button" class="btn btn-secondary" onclick="runModelPlayground()" style="background:#7c3aed; color:#fff;">เปรียบเทียบทุกโมเดล (Playground)</button>
+        </div>
+        <img id="modelTestResultImg" src="" alt="Model Test Result" style="display:none; width:100%; max-height:420px; object-fit:contain; margin-top:1rem; border-radius:8px; border:1px solid var(--line); background:#0f172a;">
+        <div id="modelPlaygroundGrid" style="display:none; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:1rem; margin-top:1rem;"></div>
+      </div>
+    </section>
   </div>
 
 </main>
@@ -1391,7 +1426,8 @@ async function switchOkGestureQuick() {
   const enabled = $('okGestureEnabled') ? $('okGestureEnabled').checked : true;
   const updated = {
     ...currentConfig,
-    ok_gesture_enabled: enabled
+    ok_gesture_enabled: enabled,
+    ok_gesture_type: $('okGestureType') ? $('okGestureType').value : 'ok'
   };
 
   try {
@@ -1646,6 +1682,7 @@ async function saveCameraSettings(e) {
     save_fail_image: $('saveFailImage') ? $('saveFailImage').checked : true,
     show_test_scenarios: $('showTestScenarios') ? $('showTestScenarios').checked : false,
     ok_gesture_enabled: $('okGestureEnabled') ? $('okGestureEnabled').checked : true,
+    ok_gesture_type: $('okGestureType') ? $('okGestureType').value : 'ok',
     ok_hold_ms: $('okHoldMs') ? Number($('okHoldMs').value || 900) : 900,
     ok_hand_confidence: $('okHandConfidence') ? Number($('okHandConfidence').value || 0.7) : 0.7,
     required_ppe: {
@@ -2433,6 +2470,17 @@ loadSettings();
 loadLogsAndData();
 startPreview();
 setInterval(loadLogsAndData, 4000);
+async function switchFp16Quick(val) {
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ use_fp16: val === 'true' })
+    });
+    if (res.ok) showToast(val === 'true' ? 'เปิดใช้งาน GPU FP16 แล้ว' : 'ปิดใช้งาน GPU FP16 แล้ว');
+  } catch (e) {}
+}
+
 async function switchAuthModeQuick(mode) {
   try {
     const res = await fetch('/api/settings', {
@@ -2491,6 +2539,8 @@ async function saveIpCameraQuick() {
       const cfg = await res.json();
       const sel = document.getElementById('authModeSelect');
       if (sel && cfg.auth_mode) sel.value = cfg.auth_mode;
+      const fpSel = document.getElementById('fp16Select');
+      if (fpSel && typeof cfg.use_fp16 === 'boolean') fpSel.value = String(cfg.use_fp16);
       const srcSel = document.getElementById('camSourceType');
       const ipInput = document.getElementById('ipCameraUrl');
       if (ipInput && cfg.ip_camera_url) ipInput.value = cfg.ip_camera_url;
@@ -2659,6 +2709,111 @@ async function testFaceIdUpload() {
     }
   } catch (err) {
     resEl.innerHTML = `<span style="color:var(--red);">เกิดข้อผิดพลาด: ${err.message}</span>`;
+  }
+}
+async function runModelDrawTest() {
+  const fileEl = document.getElementById('modelTestFile');
+  const urlEl = document.getElementById('modelTestUrl');
+  const imgEl = document.getElementById('modelTestResultImg');
+  let res;
+  if (fileEl.files && fileEl.files[0]) {
+    const fd = new FormData();
+    fd.append('photo', fileEl.files[0]);
+    res = await fetch('/api/test_model_draw', { method: 'POST', body: fd });
+  } else if (urlEl.value.trim()) {
+    res = await fetch('/api/test_model_draw', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_url: urlEl.value.trim() })
+    });
+  } else {
+    alert('กรุณาเลือกรูปภาพหรือใส่ URL รูปภาพ');
+    return;
+  }
+  const data = await res.json();
+  if (data.status === 'success' && data.image_base64) {
+    imgEl.src = data.image_base64;
+    imgEl.style.display = 'block';
+  } else {
+    alert(data.message || 'ทดสอบไม่สำเร็จ');
+  }
+}
+async function runModelPlayground() {
+  const fileEl = document.getElementById('modelTestFile');
+  const urlEl = document.getElementById('modelTestUrl');
+  const grid = document.getElementById('modelPlaygroundGrid');
+  let res;
+  grid.style.display = 'grid';
+  grid.innerHTML = '<div style="color:var(--blue); font-weight:600;">กำลังรันเปรียบเทียบทุกโมเดล...</div>';
+  if (fileEl.files && fileEl.files[0]) {
+    const fd = new FormData();
+    fd.append('photo', fileEl.files[0]);
+    res = await fetch('/api/test_model_playground', { method: 'POST', body: fd });
+  } else if (urlEl.value.trim()) {
+    res = await fetch('/api/test_model_playground', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_url: urlEl.value.trim() })
+    });
+  } else {
+    grid.style.display = 'none';
+    alert('กรุณาเลือกรูปภาพหรือใส่ URL รูปภาพ');
+    return;
+  }
+  const data = await res.json();
+  if (data.status === 'success' && Array.isArray(data.results)) {
+    window._lastPlaygroundResults = data.results;
+    grid.innerHTML = data.results.map((r, idx) => `
+      <div style="border:1px solid var(--line); border-radius:8px; padding:0.5rem; background:#f8fafc;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.35rem;">
+          <div style="font-weight:700; font-size:0.85rem;">${r.name} (${r.count} วัตถุ)</div>
+          <div style="display:flex; gap:0.25rem;">
+            <button type="button" class="btn btn-secondary" style="padding:0.2rem 0.5rem; font-size:0.75rem;" onclick="copyPlaygroundImage(${idx})">Copy รูป</button>
+            <button type="button" class="btn btn-secondary" style="padding:0.2rem 0.5rem; font-size:0.75rem;" onclick="copyPlaygroundResult(${idx})">Copy ผล</button>
+          </div>
+        </div>
+        <img src="${r.image_base64}" style="width:100%; max-height:260px; object-fit:contain; border-radius:6px; background:#0f172a;">
+      </div>
+    `).join('');
+  } else {
+    grid.innerHTML = `<div style="color:var(--red);">${data.message || 'เปรียบเทียบไม่สำเร็จ'}</div>`;
+  }
+}
+function copyPlaygroundResult(idx) {
+  const r = (window._lastPlaygroundResults || [])[idx];
+  if (!r) return;
+  const text = JSON.stringify({ model: r.name, key: r.key, count: r.count, detections: r.detections }, null, 2);
+  navigator.clipboard.writeText(text).then(() => showToast(`คัดลอกผลของ ${r.name} แล้ว`));
+}
+
+async function copyPlaygroundImage(idx) {
+  const r = (window._lastPlaygroundResults || [])[idx];
+  if (!r || !r.image_base64) return;
+  const toPngBlob = () => new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      c.getContext('2d').drawImage(img, 0, 0);
+      c.toBlob((blob) => blob ? resolve(blob) : reject(new Error('toBlob failed')), 'image/png');
+    };
+    img.onerror = () => reject(new Error('Image load failed'));
+    img.src = r.image_base64;
+  });
+  try {
+    window.focus();
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': toPngBlob() })]);
+    showToast(`คัดลอกรูปของ ${r.name} แล้ว`);
+  } catch (e) {
+    const blob = await toPngBlob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${r.key || 'result'}.png`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`ดาวน์โหลดรูปของ ${r.name} แทนแล้ว`);
   }
 }
 </script>

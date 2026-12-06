@@ -60,12 +60,14 @@ DEFAULT_SETTINGS = {
     'camera_width': 640,
     'camera_height': 320,
     'device': 'gpu',
+    'use_fp16': True,            # เปิด FP16 (Half-Precision) อัตโนมัติเมื่อรันบน GPU
     'selected_model': 'yolov8s_master',  # 'yolov8s_master' (โมเดลเดิมเสถียร), 'yolo11m_custom_sota', 'yolo11x_sota'
     'helmet_detection_mode': 'normal',  # 'normal' (แบบปกติเหมือนเดิม) or 'color_assist' (ใช้สีช่วยตัดสินใจหมวกนิรภัย)
     'kiosk_pass_history_mode': 'latest',  # 'latest' or 'all'
     'save_fail_image': True,  # บันทึกภาพถ่ายลงฐานข้อมูลเมื่อผลตรวจไม่ผ่าน (True/False)
     'show_test_scenarios': False,  # ควบคุมการแสดงผลแถบเลือกภาพทดสอบจำลองบนหน้า /kiosk
     'ok_gesture_enabled': True,  # เปิด/ปิดการทำท่า OK หน้ากล้องเพื่อกดเริ่มตรวจบนหน้า /kiosk
+    'ok_gesture_type': 'ok',     # รูปแบบท่ามือ: 'ok', 'thumb_up', 'open_palm'
     'ok_hold_ms': 900,           # ระยะเวลาค้างท่า OK (มิลลิวินาที)
     'ok_hand_confidence': 0.7,   # ความมั่นใจขั้นต่ำในการตรวจจับมือท่า OK (0.3 - 0.95)
     'auth_mode': 'qr',           # 'qr' (สแกน QR Code) or 'face' (สแกนใบหน้า Face ID)
@@ -286,13 +288,15 @@ def is_headwear_a_cap(img, head_box, current_class='Hardhat'):
     Checks if a detected headwear box (Hardhat or NO-Hardhat) is actually a baseball cap (หมวกแก๊ป).
     Returns (is_cap: bool, confidence: float)
     """
-    max_c, max_h, max_no_h = _query_cap_verifier(img, head_box, skip_clahe_if_bright=False)
-    # Requirements for declaring a Cap:
-    # 1. Cap score must be higher than hardhat score (real hardhats score 0.90+)
-    # 2. Cap score must be higher than NO-Hardhat score (bare heads score 0.85+)
-    # 3. Cap score must meet sensitivity threshold (>= 0.62 for Hardhat, >= 0.65 for NO-Hardhat)
-    min_thresh = 0.62 if current_class == 'Hardhat' else 0.65
-    if max_c >= min_thresh and max_c > max_h and max_c > max_no_h:
+    max_c, max_h, max_no_h = _query_cap_verifier(img, head_box, skip_clahe_if_bright=True)
+    has_helmet_color, _ = verify_helmet_color_cue(img, head_box)
+    if current_class.lower() in ('hardhat', 'helmet'):
+        if has_helmet_color:
+            return False, 0.0
+        min_thresh, margin = 0.82, 0.15
+    else:
+        min_thresh, margin = 0.65, 0.0
+    if max_c >= min_thresh and max_c > (max_h + margin) and max_c > max_no_h:
         return True, max_c
     return False, 0.0
 
@@ -554,7 +558,7 @@ def verify_safety_vest_color(img, bbox):
     crop = img[vy1:vy2, vx1:vx2]
     hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
     mask_lime = cv2.inRange(hsv, (20, 80, 80), (42, 255, 255))
-    mask_orange = cv2.inRange(hsv, (5, 95, 85), (18, 255, 255))
+    mask_orange = cv2.inRange(hsv, (0, 95, 85), (18, 255, 255))
     hivis_mask = cv2.bitwise_or(mask_lime, mask_orange)
     hivis_ratio = cv2.countNonZero(hivis_mask) / float(crop.shape[0] * crop.shape[1])
     mean_s = float(cv2.mean(hsv)[1])
@@ -666,6 +670,251 @@ def verify_person_ppe_compliance(detections, img_shape):
 
     return inferred
 
+class _TrackBoxSmoother:
+    """Rolling-average bounding-box smoother keyed by (category, track_id) like supervision.DetectionsSmoother."""
+
+    def __init__(self, window=4):
+        from collections import deque
+        self.window = window
+        self._deque_cls = deque
+        self._history = {}
+        self._last_seen = {}
+
+    def smooth(self, detections, frame_idx):
+        for d in detections:
+            tid = d.get('track_id')
+            if tid is None:
+                continue
+            cname = d['class'].lower()
+            cat = 'person' if cname == 'person' else ('head' if any(k in cname for k in ('hardhat', 'helmet', 'cap')) else ('vest' if 'vest' in cname else cname))
+            key = (cat, tid)
+            buf = self._history.get(key)
+            if buf is None:
+                buf = self._deque_cls(maxlen=self.window)
+                self._history[key] = buf
+            buf.append(d['bbox'])
+            self._last_seen[key] = frame_idx
+            n = len(buf)
+            d['bbox'] = [
+                int(round(sum(b[0] for b in buf) / n)),
+                int(round(sum(b[1] for b in buf) / n)),
+                int(round(sum(b[2] for b in buf) / n)),
+                int(round(sum(b[3] for b in buf) / n)),
+            ]
+        # Prune stale tracks every 60 frames
+        if frame_idx % 60 == 0:
+            stale = [k for k, f in self._last_seen.items() if frame_idx - f > 45]
+            for k in stale:
+                self._history.pop(k, None)
+                self._last_seen.pop(k, None)
+        return detections
+
+
+def _is_partial_lower_person(pbox, all_pboxes):
+    px1, py1, px2, py2 = pbox
+    for (ox1, oy1, ox2, oy2) in all_pboxes:
+        if (ox1, oy1, ox2, oy2) == (px1, py1, px2, py2):
+            continue
+        if ox1 - 20 <= (px1 + px2) * 0.5 <= ox2 + 20 and oy1 + (oy2 - oy1) * 0.30 <= py1 <= oy2:
+            return True
+    return False
+
+
+def _refine_person_ppe_by_crop(img, m_inst, dets, person_boxes, ppe_ids, dev_target, use_half=False):
+    """Two-stage Mini-SAHI crop-zoom on each Person when head or vest detection is missing/low-conf."""
+    h, w = img.shape[:2]
+    for pbox in person_boxes[:4]:
+        px1, py1, px2, py2 = pbox
+        pw, ph = px2 - px1, py2 - py1
+        if pw < 30 or ph < 60 or _is_partial_lower_person(pbox, person_boxes):
+            continue
+        head_y_limit = py1 + ph * 0.45
+        torso_y1, torso_y2 = py1 + ph * 0.22, py1 + ph * 0.80
+        has_conf_head = any(
+            any(k in d['class'].lower() for k in ('hardhat', 'hard hat', 'hard-hat', 'helmet'))
+            and d.get('confidence', 0) >= 0.50
+            and (px1 - pw * 0.15) <= (d['bbox'][0] + d['bbox'][2]) * 0.5 <= (px2 + pw * 0.15)
+            and (py1 - ph * 0.1) <= (d['bbox'][1] + d['bbox'][3]) * 0.5 <= head_y_limit
+            for d in dets
+        )
+        has_conf_vest = any(
+            'vest' in d['class'].lower()
+            and d.get('confidence', 0) >= 0.50
+            and (px1 - pw * 0.15) <= (d['bbox'][0] + d['bbox'][2]) * 0.5 <= (px2 + pw * 0.15)
+            and torso_y1 <= (d['bbox'][1] + d['bbox'][3]) * 0.5 <= torso_y2
+            for d in dets
+        )
+        if has_conf_head and has_conf_vest:
+            continue
+
+        cx1 = max(0, int(px1 - pw * 0.10))
+        cy1 = max(0, int(py1 - ph * 0.10))
+        cx2 = min(w, int(px2 + pw * 0.10))
+        cy2 = min(h, int(py2 + ph * 0.05))
+        if cx2 - cx1 < 24 or cy2 - cy1 < 24:
+            continue
+        crop = img[cy1:cy2, cx1:cx2]
+        try:
+            _kw = {'conf': 0.35, 'iou': 0.45, 'imgsz': 320, 'device': dev_target, 'verbose': False}
+            if ppe_ids:
+                _kw['classes'] = ppe_ids
+            if use_half:
+                _kw['half'] = True
+            c_res = m_inst(crop, **_kw)
+        except Exception:
+            continue
+        for res in c_res:
+            for box in res.boxes:
+                bx1, by1, bx2, by2 = [int(v) for v in box.xyxy[0].cpu().numpy()]
+                bconf = float(box.conf[0].cpu().numpy())
+                bname = m_inst.names[int(box.cls[0].cpu().numpy())]
+                if bname.lower() == 'person':
+                    continue
+                full_box = [cx1 + bx1, cy1 + by1, cx1 + bx2, cy1 + by2]
+                is_head = any(k in bname.lower() for k in ('hardhat', 'hard hat', 'hard-hat', 'helmet'))
+                is_vest = 'vest' in bname.lower()
+                if is_head and has_conf_head:
+                    continue
+                if is_vest and has_conf_vest:
+                    continue
+                if is_head:
+                    has_conf_head = True
+                    dets.append({'class': bname, 'confidence': bconf, 'bbox': full_box, 'from_crop': True})
+                elif is_vest:
+                    has_conf_vest = True
+                    dets.append({'class': bname, 'confidence': bconf, 'bbox': full_box, 'from_crop': True})
+
+
+_pose_model = None
+
+
+def _get_pose_model():
+    global _pose_model
+    if _pose_model is None:
+        try:
+            from ultralytics import YOLO
+            pose_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'yolo11n-pose.pt')
+            _pose_model = YOLO(pose_path if os.path.exists(pose_path) else 'yolo11n-pose.pt')
+        except Exception as e:
+            print(f"[Pose] Warning loading yolo11n-pose.pt: {e}")
+    return _pose_model
+
+
+def _filter_cheating_ppe(dets, person_boxes, img=None, dev_target='cpu', use_half=False, run_pose=False):
+    """
+    Keypoint-Grounded PPE Verification (YOLO11-Pose 17-keypoint + geometry fallback):
+    - Hardhat must sit directly over head keypoints (nose/eyes/ears) — rejects hardhats held in hand/at waist.
+    - Safety Vest must span the torso keypoints (shoulders/hips) — rejects folded vests held in hand.
+    """
+    if not person_boxes:
+        return dets
+
+    pose_people = []
+    if run_pose and img is not None:
+        pm = _get_pose_model()
+        if pm is not None:
+            try:
+                pkw = {'conf': 0.45, 'imgsz': 320 if str(dev_target) == 'cpu' else 480, 'device': dev_target, 'verbose': False}
+                if use_half:
+                    pkw['half'] = True
+                pres = pm(img, **pkw)[0]
+                if getattr(pres, 'keypoints', None) is not None and pres.keypoints.data is not None:
+                    for kp_tensor in pres.keypoints.data:
+                        pose_people.append(kp_tensor.cpu().numpy())
+            except Exception:
+                pass
+
+    kept = []
+    for d in dets:
+        cname = d['class'].lower()
+        is_pos_hat = cname in ('hardhat', 'helmet')
+        is_pos_vest = cname in ('safety vest', 'vest')
+        if not (is_pos_hat or is_pos_vest):
+            kept.append(d)
+            continue
+        dx1, dy1, dx2, dy2 = d['bbox']
+        cx, cy = (dx1 + dx2) * 0.5, (dy1 + dy2) * 0.5
+        dw, dh = dx2 - dx1, dy2 - dy1
+        valid = False
+
+        if pose_people:
+            for kps in pose_people:
+                if is_pos_hat:
+                    head_pts = [kps[i] for i in range(5) if kps[i][2] >= 0.30]
+                    if any((dx1 - dw * 0.25) <= kx <= (dx2 + dw * 0.25) and (dy1 - dh * 0.15) <= ky <= (dy2 + dh * 0.50) for kx, ky, _ in head_pts):
+                        valid = True
+                        break
+                elif is_pos_vest:
+                    torso_pts = [kps[i] for i in (5, 6, 11, 12) if kps[i][2] >= 0.30]
+                    inside = sum(1 for kx, ky, _ in torso_pts if (dx1 - dw * 0.15) <= kx <= (dx2 + dw * 0.15) and (dy1 - dh * 0.15) <= ky <= (dy2 + dh * 0.15))
+                    if inside >= 2:
+                        valid = True
+                        break
+        else:
+            for (px1, py1, px2, py2) in person_boxes:
+                pw, ph = px2 - px1, py2 - py1
+                if pw < 30 or ph < 60:
+                    continue
+                if is_pos_hat:
+                    if (px1 + pw * 0.12) <= cx <= (px2 - pw * 0.12) and (py1 - ph * 0.08) <= cy <= (py1 + ph * 0.35):
+                        valid = True
+                        break
+                elif is_pos_vest:
+                    if (px1 + pw * 0.18) <= cx <= (px2 - pw * 0.18) and (py1 + ph * 0.18) <= cy <= (py1 + ph * 0.75):
+                        if dw >= pw * 0.34 and dh >= ph * 0.20:
+                            valid = True
+                            break
+        if valid:
+            kept.append(d)
+    return kept
+
+
+def _apply_missing_ppe_fallbacks(dets, person_boxes, img=None):
+    """Draw NO-Hardhat / NO-Safety Vest on head/torso when a Person has neither positive nor negative detection."""
+    for pbox in person_boxes:
+        px1, py1, px2, py2 = pbox
+        pw, ph = px2 - px1, py2 - py1
+        if pw < 30 or ph < 60 or _is_partial_lower_person(pbox, person_boxes):
+            continue
+        head_y_limit = py1 + ph * 0.45
+        has_headwear = any(
+            any(k in d['class'].lower() for k in ('hardhat', 'hard hat', 'hard-hat', 'helmet'))
+            and (px1 - pw * 0.15) <= (d['bbox'][0] + d['bbox'][2]) * 0.5 <= (px2 + pw * 0.15)
+            and (py1 - ph * 0.1) <= (d['bbox'][1] + d['bbox'][3]) * 0.5 <= head_y_limit
+            for d in dets
+        )
+        if not has_headwear:
+            dets.append({
+                'class': 'NO-Hardhat',
+                'confidence': 0.75,
+                'bbox': [int(px1 + pw * 0.22), int(py1), int(px2 - pw * 0.22), int(py1 + ph * 0.25)],
+            })
+        torso_y1, torso_y2 = py1 + ph * 0.20, py2
+        has_vest = any(
+            'vest' in d['class'].lower()
+            and (px1 - pw * 0.15) <= (d['bbox'][0] + d['bbox'][2]) * 0.5 <= (px2 + pw * 0.15)
+            and torso_y1 <= (d['bbox'][1] + d['bbox'][3]) * 0.5 <= torso_y2
+            for d in dets
+        )
+        if not has_vest:
+            vest_box = [int(px1 + pw * 0.16), int(py1 + ph * 0.40), int(px2 - pw * 0.16), int(py1 + ph * 0.88)]
+            if img is not None:
+                try:
+                    is_hivis, _, _ = verify_safety_vest_color(img, [int(px1), int(py1 + ph * 0.62), int(px2), int(py2)])
+                    if not is_hivis:
+                        is_hivis, _, _ = verify_safety_vest_color(img, [int(px1 + pw * 0.10), int(py1 + ph * 0.45), int(px2 - pw * 0.10), int(py2)])
+                    if is_hivis:
+                        dets.append({'class': 'Safety Vest', 'confidence': 0.72, 'bbox': [int(px1), int(py1 + ph * 0.62), int(px2), int(py2)]})
+                        continue
+                except Exception:
+                    pass
+            dets.append({
+                'class': 'NO-Safety Vest',
+                'confidence': 0.75,
+                'bbox': vest_box,
+            })
+
+
 def generate_frames(clean=False):
     """Generate video frames with instance detection"""
     global camera, streaming, model, current_settings
@@ -675,6 +924,9 @@ def generate_frames(clean=False):
     last_snapshot_time = 0
     SNAPSHOT_INTERVAL = current_settings.get('instance_reset_timeout', 5)
     frame_count = 0
+    track_smoother = _TrackBoxSmoother(window=4)
+    last_stabilized_dets = []
+    last_summary = {}
     qr_standard = cv2.QRCodeDetector()
     qr_aruco = cv2.QRCodeDetectorAruco() if hasattr(cv2, 'QRCodeDetectorAruco') else qr_standard
     face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml') if (hasattr(cv2, 'CascadeClassifier') and hasattr(cv2, 'data')) else None
@@ -708,84 +960,171 @@ def generate_frames(clean=False):
             frame_count += 1
             ppe_ids = get_ppe_class_ids(model)
             dev_target = get_inference_device()[0]
-            
-            # High-Performance Inference without hardcoded imgsz (native resolution preserves fine details and angled hardhats)
-            results = model(frame, conf=0.18, iou=0.45, classes=ppe_ids, device=dev_target, verbose=False) if ppe_ids else model(frame, conf=0.18, iou=0.45, device=dev_target, verbose=False)
-            
-            all_detections = []
-            person_boxes = []
-            for result in results:
-                boxes = result.boxes
-                for box in boxes:
-                    x1, y1, x2, y2 = box.xyxy[0].cpu().numpy()
-                    conf = float(box.conf[0])
-                    cls = int(box.cls[0])
-                    class_name = model.names[cls]
-                    b_int = [int(x1), int(y1), int(x2), int(y2)]
-                    if class_name.lower().replace('_', '').replace('-', '') in ['hardhat', 'helmet'] and conf < 0.65:
-                        if get_helmet_detection_mode() == 'color_assist':
-                            has_helmet_color, _ = verify_helmet_color_cue(frame, b_int)
-                            if not has_helmet_color:
-                                continue
-                            conf = max(conf, 0.55)
-                        else:
+            use_half = (str(dev_target) != 'cpu') and bool(current_settings.get('use_fp16', True))
+            is_cpu_mode = (str(dev_target) == 'cpu')
+            is_live_cam = not current_settings.get('show_test_scenarios', False)
+
+            if is_cpu_mode and is_live_cam and (frame_count % 2 == 0) and last_stabilized_dets:
+                stabilized_dets = last_stabilized_dets
+                summary = last_summary
+            else:
+                # High-Performance Inference with ByteTrack (Kalman Filter) + Auto-FP16 on GPU
+                _inf_kw = {'conf': 0.25, 'iou': 0.45, 'device': dev_target, 'verbose': False}
+                if is_cpu_mode:
+                    _inf_kw['imgsz'] = 416
+                if ppe_ids:
+                    _inf_kw['classes'] = ppe_ids
+                if use_half:
+                    _inf_kw['half'] = True
+                try:
+                    if is_live_cam:
+                        results = model.track(frame, tracker='bytetrack.yaml', persist=True, **_inf_kw)
+                    else:
+                        results = model(frame, **_inf_kw)
+                except Exception:
+                    _inf_kw.pop('half', None)
+                    results = model(frame, **_inf_kw)
+
+                all_detections = []
+                person_boxes = []
+                for result in results:
+                    boxes = result.boxes
+                    for box in boxes:
+                        x1, y1, x2, y2 = box.xyxy[0].cpu().numpy()
+                        conf = float(box.conf[0])
+                        cls = int(box.cls[0])
+                        class_name = model.names[cls]
+                        track_id = int(box.id[0]) if getattr(box, 'id', None) is not None else None
+                        b_int = [int(x1), int(y1), int(x2), int(y2)]
+                        if class_name.lower() == 'person' and conf < 0.45:
                             continue
-                    all_detections.append({
-                        'class': class_name,
-                        'confidence': conf,
-                        'bbox': b_int
-                    })
-                    if class_name.lower() == 'person':
-                        person_boxes.append(b_int)
+                        if class_name.lower().replace('_', '').replace('-', '') in ['hardhat', 'helmet'] and conf < 0.45:
+                            if get_helmet_detection_mode() == 'color_assist':
+                                has_helmet_color, _ = verify_helmet_color_cue(frame, b_int)
+                                if not has_helmet_color:
+                                    continue
+                                conf = max(conf, 0.55)
+                            else:
+                                continue
+                        det_entry = {
+                            'class': class_name,
+                            'confidence': conf,
+                            'bbox': b_int
+                        }
+                        if track_id is not None:
+                            det_entry['track_id'] = track_id
+                        all_detections.append(det_entry)
+                        if class_name.lower() == 'person':
+                            person_boxes.append(b_int)
 
-            # If active model does not include Person class, run lightweight Person Backbone (YOLO11n)
-            has_native_person = any(c.lower() == 'person' for c in model.names.values())
-            if not has_native_person and person_detector is not None:
-                p_results = person_detector(frame, classes=[0], conf=0.25, imgsz=640, device=dev_target, verbose=False)
-                for p_box in p_results[0].boxes:
-                    px1, py1, px2, py2 = p_box.xyxy[0].cpu().numpy()
-                    p_conf = float(p_box.conf[0])
-                    pb_int = [int(px1), int(py1), int(px2), int(py2)]
-                    all_detections.append({
-                        'class': 'Person',
-                        'confidence': p_conf,
-                        'bbox': pb_int
-                    })
-                    person_boxes.append(pb_int)
+                # If active model missed Person on this frame (or doesn't include Person class), run Person Backbone (YOLO11n + ByteTrack)
+                if not person_boxes and person_detector is not None:
+                    _p_imgsz = 416 if is_cpu_mode else 640
+                    try:
+                        p_results = person_detector.track(frame, classes=[0], conf=0.45, imgsz=_p_imgsz, tracker='bytetrack.yaml', persist=True, device=dev_target, verbose=False) if is_live_cam else person_detector(frame, classes=[0], conf=0.45, imgsz=_p_imgsz, device=dev_target, verbose=False)
+                    except Exception:
+                        p_results = person_detector(frame, classes=[0], conf=0.45, imgsz=_p_imgsz, device=dev_target, verbose=False)
+                    for p_box in p_results[0].boxes:
+                        px1, py1, px2, py2 = p_box.xyxy[0].cpu().numpy()
+                        p_conf = float(p_box.conf[0])
+                        p_tid = int(p_box.id[0]) if getattr(p_box, 'id', None) is not None else None
+                        pb_int = [int(px1), int(py1), int(px2), int(py2)]
+                        p_entry = {
+                            'class': 'Person',
+                            'confidence': p_conf,
+                            'bbox': pb_int
+                        }
+                        if p_tid is not None:
+                            p_entry['track_id'] = p_tid
+                        all_detections.append(p_entry)
+                        person_boxes.append(pb_int)
 
-            # Direct Headwear Cap Verification & Safety Vest High-Vis Color Verification
-            for det in all_detections:
-                cls_clean = det['class'].lower().replace('_', '').replace('-', '')
-                if cls_clean in ['hardhat', 'helmet', 'nohardhat', 'nohelmet']:
-                    eval_res = evaluate_headwear_detection(
-                        frame, det['bbox'], current_class=det['class'], conf=det['confidence']
+                # Two-stage Mini-SAHI Crop-Zoom on Person when head/vest is missing or low-confidence
+                if (not is_cpu_mode) or (frame_count % 6 == 0):
+                    _refine_person_ppe_by_crop(frame, model, all_detections, person_boxes, ppe_ids, dev_target, use_half=use_half)
+
+                # Direct Headwear Cap Verification & Safety Vest High-Vis Color Verification
+                for det in all_detections:
+                    cls_clean = det['class'].lower().replace('_', '').replace('-', '').replace(' ', '')
+                    if cls_clean in ['hardhat', 'helmet', 'nohardhat', 'nohelmet']:
+                        eval_res = evaluate_headwear_detection(
+                            frame, det['bbox'], current_class=det['class'], conf=det['confidence']
+                        )
+                        det['class'] = eval_res['class']
+                        det['confidence'] = eval_res['confidence']
+                        det['is_cap'] = eval_res['is_cap']
+                        det['is_violation'] = eval_res['is_violation']
+                        if eval_res['note']:
+                            det['note'] = eval_res['note']
+                    elif cls_clean in ['safetyvest', 'vest']:
+                        vx1, vy1, vx2, vy2 = det['bbox']
+                        vw = vx2 - vx1
+                        ok_l, _, _ = verify_safety_vest_color(frame, [vx1, vy1, vx1 + int(vw * 0.35), vy2])
+                        ok_r, _, _ = verify_safety_vest_color(frame, [vx2 - int(vw * 0.35), vy1, vx2, vy2])
+                        if not (ok_l and ok_r):
+                            det['class'] = 'NO-Safety Vest'
+                            det['is_violation'] = True
+                            det['note'] = 'เสื้อธรรมดา (ไม่ใช่เสื้อสะท้อนแสง)'
+                    elif cls_clean in ['nosafetyvest', 'novest'] and det.get('confidence', 0) < 0.78:
+                        vx1, vy1, vx2, vy2 = det['bbox']
+                        vw = vx2 - vx1
+                        ok_l, _, _ = verify_safety_vest_color(frame, [vx1, vy1, vx1 + int(vw * 0.35), vy2])
+                        ok_r, _, _ = verify_safety_vest_color(frame, [vx2 - int(vw * 0.35), vy1, vx2, vy2])
+                        if ok_l and ok_r:
+                            det['class'] = 'Safety Vest'
+                            det['confidence'] = max(det['confidence'], 0.70)
+                            det['is_violation'] = False
+                            det['note'] = 'ตรวจพบสีเสื้อสะท้อนแสงมาตรฐาน'
+
+                recovered_helmets = detect_color_assisted_missing_helmets(frame, all_detections, person_boxes)
+                if recovered_helmets:
+                    all_detections.extend(recovered_helmets)
+
+                all_detections = _filter_cheating_ppe(all_detections, person_boxes, img=frame, dev_target=dev_target, use_half=use_half, run_pose=(not is_cpu_mode) or (frame_count % 4 == 0))
+                _apply_missing_ppe_fallbacks(all_detections, person_boxes, img=frame)
+                if is_live_cam:
+                    track_smoother.smooth(all_detections, frame_count)
+
+                # Apply temporal smoothing and anti-flicker stabilization
+                det_mode = current_settings.get('detection_mode', 'single')
+                if det_mode == 'single' and person_boxes:
+                    fh, fw = frame.shape[:2]
+                    # Score each person by area_ratio * center_bias to lock onto the closest/centered kiosk user
+                    valid_pboxes = [pb for pb in person_boxes if (pb[3] - pb[1]) >= fh * 0.25] or person_boxes
+                    primary_pb = max(
+                        valid_pboxes,
+                        key=lambda pb: (((pb[2] - pb[0]) * (pb[3] - pb[1])) / max(1.0, fw * fh))
+                        * (1.0 - 0.35 * (abs(((pb[0] + pb[2]) * 0.5) - (fw * 0.5)) / max(1.0, fw * 0.5)))
                     )
-                    det['class'] = eval_res['class']
-                    det['confidence'] = eval_res['confidence']
-                    det['is_cap'] = eval_res['is_cap']
-                    det['is_violation'] = eval_res['is_violation']
-                    if eval_res['note']:
-                        det['note'] = eval_res['note']
-                elif cls_clean in ['safetyvest', 'vest']:
-                    is_valid_vest, hivis_ratio, mean_s = verify_safety_vest_color(frame, det['bbox'])
-                    if not is_valid_vest:
-                        det['class'] = 'NO-Safety Vest'
-                        det['is_violation'] = True
-                        det['note'] = 'เสื้อธรรมดา (ไม่ใช่เสื้อสะท้อนแสง)'
-
-            recovered_helmets = detect_color_assisted_missing_helmets(frame, all_detections, person_boxes)
-            if recovered_helmets:
-                all_detections.extend(recovered_helmets)
-            
-            # Apply temporal smoothing and anti-flicker stabilization
-            det_mode = current_settings.get('detection_mode', 'single')
-            stabilized_dets, summary = ppe_stabilizer.update(all_detections, frame.shape, current_settings.get('required_ppe'), mode=det_mode)
+                    px1, py1, px2, py2 = primary_pb
+                    pw_pri = max(1, px2 - px1)
+                    other_pboxes = [pb for pb in person_boxes if list(pb) != list(primary_pb)]
+                    def _belongs_to_primary(d):
+                        cls_l = d.get('class', '').lower()
+                        if cls_l == 'person':
+                            bx1, by1, bx2, by2 = d['bbox']
+                            cx, cy = (bx1 + bx2) * 0.5, (by1 + by2) * 0.5
+                            return px1 <= cx <= px2 and py1 <= cy <= py2 and (bx2 - bx1) >= pw_pri * 0.75
+                        bx1, by1, bx2, by2 = d['bbox']
+                        cx, cy = (bx1 + bx2) * 0.5, (by1 + by2) * 0.5
+                        if not (px1 <= cx <= px2 and py1 <= cy <= py2):
+                            return False
+                        # Reject small PPE boxes that belong to a background person standing behind/beside primary
+                        if (bx2 - bx1) < pw_pri * 0.45:
+                            for opb in other_pboxes:
+                                if opb[0] <= cx <= opb[2] and opb[1] <= cy <= opb[3]:
+                                    return False
+                        return True
+                    all_detections = [d for d in all_detections if _belongs_to_primary(d)]
+                stabilized_dets, summary = ppe_stabilizer.update(all_detections, frame.shape, current_settings.get('required_ppe'), mode=det_mode)
+                last_stabilized_dets = stabilized_dets
+                last_summary = summary
             
             emp_now = recorder.current()
             # ตรวจสอบรหัสพนักงาน: หากระบุรหัสมา จะต้องมีอยู่จริงในฐานข้อมูลเท่านั้น
             is_valid_emp = checklog.employee_exists(emp_now['code']) if emp_now else True
             person_dets = [d for d in stabilized_dets if d.get('class', '').lower() == 'person']
-            if len(person_dets) > 1 and (frame_count % 4 == 0) and not face_cascade.empty():
+            if len(person_dets) > 1 and (frame_count % 4 == 0) and face_cascade is not None and not face_cascade.empty():
                 gray_face = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
                 fh, fw = gray_face.shape[:2]
                 for d in person_dets:
@@ -819,12 +1158,12 @@ def generate_frames(clean=False):
                         kiosk._face_feedback = {'status': 'spoof', 'message': live_reason}
                         kiosk._face_feedback_until = time.time() + 2.5
                     elif is_live and matched_code is None and live_reason == 'ไม่พบใบหน้าที่ตรงกันในระบบ':
-                        kiosk._face_feedback = {'status': 'unknown', 'message': 'ไม่พบข้อมูลใบหน้าในระบบ กรุณาลงทะเบียนก่อน'}
+                        kiosk._face_feedback = {'status': 'unknown', 'message': 'ไม่พบใบหน้าในระบบ'}
                         kiosk._face_feedback_until = time.time() + 2.5
-                    elif time.time() > getattr(kiosk, '_face_feedback_until', 0):
-                        kiosk._face_feedback = None
                 except Exception as e:
                     print(f"[FaceID] Recognition error: {e}")
+            if getattr(kiosk, '_face_feedback', None) is not None and time.time() > getattr(kiosk, '_face_feedback_until', 0):
+                kiosk._face_feedback = None
             elif kiosk.is_qr_enabled() and auth_mode != 'face' and (frame_count % 2 == 0):
                 code = ''
                 try:
@@ -983,9 +1322,10 @@ def kiosk_page():
     req_ppe = current_settings.get('required_ppe', {})
     mask_required = bool(req_ppe.get('mask', False))
     ok_gesture_enabled = current_settings.get('ok_gesture_enabled', True) is not False
+    ok_gesture_type = current_settings.get('ok_gesture_type', 'ok')
     ok_hold_ms = int(current_settings.get('ok_hold_ms', 900))
     ok_hand_confidence = float(current_settings.get('ok_hand_confidence', 0.7))
-    return render_template('kiosk.html', mask_required=mask_required, ok_gesture_enabled=ok_gesture_enabled, ok_hold_ms=ok_hold_ms, ok_hand_confidence=ok_hand_confidence)
+    return render_template('kiosk.html', mask_required=mask_required, ok_gesture_enabled=ok_gesture_enabled, ok_gesture_type=ok_gesture_type, ok_hold_ms=ok_hold_ms, ok_hand_confidence=ok_hand_confidence)
 
 @app.route('/kiosk_preview')
 def kiosk_preview_page():
@@ -1015,6 +1355,7 @@ def kiosk_state_api():
     state['pass_history_mode'] = pass_mode
     state['show_test_scenarios'] = current_settings.get('show_test_scenarios', False)
     state['ok_gesture_enabled'] = current_settings.get('ok_gesture_enabled', True) is not False
+    state['ok_gesture_type'] = current_settings.get('ok_gesture_type', 'ok')
 
     # ดึงประวัติผู้ตรวจผ่านล่าสุด หรือทั้งหมด ตามโหมดที่ตั้งค่าใน /admin
     if pass_mode == 'all':
@@ -1265,6 +1606,252 @@ def api_employee_detail_or_delete(code):
         },
         'history': history
     })
+
+@app.route('/api/test_model_draw', methods=['POST'])
+def api_test_model_draw():
+    """Upload an image or provide an image URL to test PPE model bounding-box drawing (including Hijab/head fallback)."""
+    import base64
+    import requests as req_lib
+
+    img = None
+    if request.content_type and 'multipart/form-data' in request.content_type:
+        f = request.files.get('photo')
+        if f:
+            arr = np.frombuffer(f.read(), dtype=np.uint8)
+            img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    else:
+        data = request.get_json(silent=True) or {}
+        url = (data.get('image_url') or '').strip()
+        if url:
+            try:
+                r = req_lib.get(url, timeout=8, headers={'User-Agent': 'Mozilla/5.0'})
+                if r.status_code == 200:
+                    arr = np.frombuffer(r.content, dtype=np.uint8)
+                    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+            except Exception as e:
+                return jsonify({'status': 'error', 'message': f'โหลดรูปจาก URL ไม่สำเร็จ: {e}'}), 400
+
+    if img is None:
+        return jsonify({'status': 'error', 'message': 'กรุณาอัปโหลดรูปภาพหรือใส่ URL รูปภาพที่ถูกต้อง'}), 400
+
+    if model is None:
+        load_model()
+
+    dev_target = get_inference_device()[0]
+    use_half = (str(dev_target) != 'cpu')
+    ppe_ids = get_ppe_class_ids(model)
+    _draw_kw = {'conf': 0.35, 'iou': 0.45, 'device': dev_target, 'verbose': False}
+    if ppe_ids:
+        _draw_kw['classes'] = ppe_ids
+    if use_half:
+        _draw_kw['half'] = True
+    results = model(img, **_draw_kw)
+
+    dets = []
+    pboxes = []
+    for res in results:
+        for box in res.boxes:
+            x1, y1, x2, y2 = [int(v) for v in box.xyxy[0].cpu().numpy()]
+            conf = float(box.conf[0].cpu().numpy())
+            cname = model.names[int(box.cls[0].cpu().numpy())]
+            if cname.lower() == 'person' and conf < 0.45:
+                continue
+            if any(k in cname.lower() for k in ('hardhat', 'hard hat', 'hard-hat', 'helmet')):
+                try:
+                    _hw = evaluate_headwear_detection(img, [x1, y1, x2, y2], cname, conf)
+                    if isinstance(_hw, dict):
+                        cname, conf = _hw.get('class', cname), float(_hw.get('confidence', conf))
+                    elif isinstance(_hw, (tuple, list)) and len(_hw) >= 2:
+                        cname, conf = _hw[0], float(_hw[1])
+                except Exception:
+                    pass
+            dets.append({'class': cname, 'confidence': conf, 'bbox': [x1, y1, x2, y2]})
+            if cname.lower() == 'person':
+                pboxes.append((x1, y1, x2, y2))
+
+    try:
+        _pb = globals().get('person_detector') or globals().get('person_model') or globals().get('person_backbone') or globals().get('_pg_person_model')
+        if _pb is None:
+            from ultralytics import YOLO
+            _pb_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'yolo11n.pt')
+            if os.path.exists(_pb_path):
+                _pb = YOLO(_pb_path)
+                globals()['_pg_person_model'] = _pb
+        if not pboxes and _pb is not None:
+            pb_res = _pb(img, classes=[0], conf=0.45, device=dev_target, verbose=False, **({'half': True} if use_half else {}))
+            for r in pb_res:
+                for b in r.boxes:
+                    px1, py1, px2, py2 = [int(v) for v in b.xyxy[0].cpu().numpy()]
+                    pconf = float(b.conf[0].cpu().numpy())
+                    dets.append({'class': 'Person', 'confidence': pconf, 'bbox': [px1, py1, px2, py2]})
+                    pboxes.append((px1, py1, px2, py2))
+    except Exception as e:
+        print(f"[test_model_draw] person_backbone warning: {e}")
+
+    _refine_person_ppe_by_crop(img, model, dets, pboxes, ppe_ids, dev_target, use_half=use_half)
+    for d in dets:
+        cc = d['class'].lower().replace('_', '').replace('-', '').replace(' ', '')
+        if cc in ['safetyvest', 'vest']:
+            vx1, vy1, vx2, vy2 = d['bbox']
+            vw = vx2 - vx1
+            ok_l, _, _ = verify_safety_vest_color(img, [vx1, vy1, vx1 + int(vw * 0.35), vy2])
+            ok_r, _, _ = verify_safety_vest_color(img, [vx2 - int(vw * 0.35), vy1, vx2, vy2])
+            if not (ok_l and ok_r):
+                d['class'] = 'NO-Safety Vest'
+        elif cc in ['nosafetyvest', 'novest'] and d.get('confidence', 0) < 0.78:
+            vx1, vy1, vx2, vy2 = d['bbox']
+            vw = vx2 - vx1
+            ok_l, _, _ = verify_safety_vest_color(img, [vx1, vy1, vx1 + int(vw * 0.35), vy2])
+            ok_r, _, _ = verify_safety_vest_color(img, [vx2 - int(vw * 0.35), vy1, vx2, vy2])
+            if ok_l and ok_r:
+                d['class'] = 'Safety Vest'
+                d['confidence'] = max(d['confidence'], 0.70)
+    _apply_missing_ppe_fallbacks(dets, pboxes, img=img)
+    from ppe_stabilizer import suppress_duplicates
+    dets = suppress_duplicates(dets)
+
+    out = img.copy()
+    for d in dets:
+        x1, y1, x2, y2 = d['bbox']
+        cn = d['class']
+        color = (0, 0, 255) if cn.lower().startswith('no-') else ((255, 165, 0) if cn.lower() == 'person' else (0, 200, 0))
+        cv2.rectangle(out, (x1, y1), (x2, y2), color, 2)
+        cv2.putText(out, f"{cn} {int(d['confidence']*100)}%", (x1, max(20, y1 - 8)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2)
+
+    _, buf = cv2.imencode('.jpg', out, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
+    b64 = base64.b64encode(buf.tobytes()).decode('ascii')
+    return jsonify({'status': 'success', 'image_base64': f'data:image/jpeg;base64,{b64}', 'detections': dets})
+
+
+@app.route('/api/test_model_playground', methods=['POST'])
+def api_test_model_playground():
+    """Run all available PPE models on the same image for side-by-side comparison."""
+    import base64
+    import requests as req_lib
+    from ultralytics import YOLO
+
+    img = None
+    if request.content_type and 'multipart/form-data' in request.content_type:
+        f = request.files.get('photo')
+        if f:
+            arr = np.frombuffer(f.read(), dtype=np.uint8)
+            img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    else:
+        data = request.get_json(silent=True) or {}
+        url = (data.get('image_url') or '').strip()
+        if url:
+            try:
+                r = req_lib.get(url, timeout=8, headers={'User-Agent': 'Mozilla/5.0'})
+                if r.status_code == 200:
+                    arr = np.frombuffer(r.content, dtype=np.uint8)
+                    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+            except Exception as e:
+                return jsonify({'status': 'error', 'message': f'โหลดรูปจาก URL ไม่สำเร็จ: {e}'}), 400
+
+    if img is None:
+        return jsonify({'status': 'error', 'message': 'กรุณาอัปโหลดรูปภาพหรือใส่ URL รูปภาพที่ถูกต้อง'}), 400
+
+    dev_target = get_inference_device()[0]
+    use_half = (str(dev_target) != 'cpu')
+    models_reg = get_available_models()
+    active_key = current_settings.get('selected_model', 'yolov8s_master')
+    out_results = []
+
+    for m_key, m_info in models_reg.items():
+        if not os.path.exists(m_info['path']):
+            continue
+        try:
+            m_inst = model if (m_key == active_key and model is not None) else YOLO(m_info['path'])
+            ppe_ids = get_ppe_class_ids(m_inst)
+            _pg_kw = {'conf': 0.35, 'iou': 0.45, 'device': dev_target, 'verbose': False}
+            if ppe_ids:
+                _pg_kw['classes'] = ppe_ids
+            if use_half:
+                _pg_kw['half'] = True
+            res_list = m_inst(img, **_pg_kw)
+            dets, pboxes = [], []
+            for res in res_list:
+                for box in res.boxes:
+                    x1, y1, x2, y2 = [int(v) for v in box.xyxy[0].cpu().numpy()]
+                    conf = float(box.conf[0].cpu().numpy())
+                    cname = m_inst.names[int(box.cls[0].cpu().numpy())]
+                    if cname.lower() == 'person' and conf < 0.45:
+                        continue
+                    if any(k in cname.lower() for k in ('hardhat', 'hard hat', 'hard-hat', 'helmet')):
+                        try:
+                            _hw = evaluate_headwear_detection(img, [x1, y1, x2, y2], cname, conf)
+                            if isinstance(_hw, dict):
+                                cname, conf = _hw.get('class', cname), float(_hw.get('confidence', conf))
+                            elif isinstance(_hw, (tuple, list)) and len(_hw) >= 2:
+                                cname, conf = _hw[0], float(_hw[1])
+                        except Exception:
+                            pass
+                    dets.append({'class': cname, 'confidence': conf, 'bbox': [x1, y1, x2, y2]})
+                    if cname.lower() == 'person':
+                        pboxes.append((x1, y1, x2, y2))
+
+            try:
+                _pb = globals().get('person_detector') or globals().get('person_model') or globals().get('person_backbone') or globals().get('_pg_person_model')
+                if _pb is None:
+                    _pb_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'yolo11n.pt')
+                    if os.path.exists(_pb_path):
+                        _pb = YOLO(_pb_path)
+                        globals()['_pg_person_model'] = _pb
+                if not pboxes and _pb is not None:
+                    pb_res = _pb(img, classes=[0], conf=0.45, device=dev_target, verbose=False, **({'half': True} if use_half else {}))
+                    for r in pb_res:
+                        for b in r.boxes:
+                            px1, py1, px2, py2 = [int(v) for v in b.xyxy[0].cpu().numpy()]
+                            pconf = float(b.conf[0].cpu().numpy())
+                            dets.append({'class': 'Person', 'confidence': pconf, 'bbox': [px1, py1, px2, py2]})
+                            pboxes.append((px1, py1, px2, py2))
+            except Exception as e:
+                print(f"[Playground] person_backbone warning: {e}")
+
+            _refine_person_ppe_by_crop(img, m_inst, dets, pboxes, ppe_ids, dev_target, use_half=use_half)
+            for d in dets:
+                cc = d['class'].lower().replace('_', '').replace('-', '').replace(' ', '').replace(' ', '')
+                if cc in ['safetyvest', 'vest']:
+                    vx1, vy1, vx2, vy2 = d['bbox']
+                    vw = vx2 - vx1
+                    ok_l, _, _ = verify_safety_vest_color(img, [vx1, vy1, vx1 + int(vw * 0.35), vy2])
+                    ok_r, _, _ = verify_safety_vest_color(img, [vx2 - int(vw * 0.35), vy1, vx2, vy2])
+                    if not (ok_l and ok_r):
+                        d['class'] = 'NO-Safety Vest'
+                elif cc in ['nosafetyvest', 'novest'] and d.get('confidence', 0) < 0.78:
+                    vx1, vy1, vx2, vy2 = d['bbox']
+                    vw = vx2 - vx1
+                    ok_l, _, _ = verify_safety_vest_color(img, [vx1, vy1, vx1 + int(vw * 0.35), vy2])
+                    ok_r, _, _ = verify_safety_vest_color(img, [vx2 - int(vw * 0.35), vy1, vx2, vy2])
+                    if ok_l and ok_r:
+                        d['class'] = 'Safety Vest'
+                        d['confidence'] = max(d['confidence'], 0.70)
+            _apply_missing_ppe_fallbacks(dets, pboxes, img=img)
+            from ppe_stabilizer import suppress_duplicates
+            dets = suppress_duplicates(dets)
+
+            out = img.copy()
+            for d in dets:
+                x1, y1, x2, y2 = d['bbox']
+                cn = d['class']
+                color = (0, 0, 255) if cn.lower().startswith('no-') else ((255, 165, 0) if cn.lower() == 'person' else (0, 200, 0))
+                cv2.rectangle(out, (x1, y1), (x2, y2), color, 2)
+                cv2.putText(out, f"{cn} {int(d['confidence']*100)}%", (x1, max(20, y1 - 8)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2)
+
+            _, buf = cv2.imencode('.jpg', out, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
+            b64 = base64.b64encode(buf.tobytes()).decode('ascii')
+            out_results.append({
+                'key': m_key,
+                'name': m_info.get('name', m_key),
+                'image_base64': f'data:image/jpeg;base64,{b64}',
+                'count': len(dets),
+                'detections': dets,
+            })
+        except Exception as e:
+            print(f"[Playground] Error running {m_key}: {e}")
+
+    return jsonify({'status': 'success', 'results': out_results})
+
 
 @app.route('/api/face_id/status', methods=['GET'])
 def api_face_id_status():
@@ -1519,6 +2106,8 @@ def update_settings():
         old_idx = current_settings.get('camera_index', 0)
         old_w = current_settings.get('camera_width', 1280)
         old_h = current_settings.get('camera_height', 720)
+        old_src = current_settings.get('camera_source_type', 'local')
+        old_ip_url = (current_settings.get('ip_camera_url') or '').strip()
         
         old_dev = current_settings.get('device', 'gpu')
         old_model = current_settings.get('selected_model', 'yolo11x_sota')
@@ -1538,8 +2127,6 @@ def update_settings():
             load_model(new_model)
 
         # Check if camera parameters changed
-        old_src = current_settings.get('camera_source_type', 'local')
-        old_ip_url = current_settings.get('ip_camera_url', '')
         new_src = new_settings.get('camera_source_type', 'local')
         new_ip_url = (new_settings.get('ip_camera_url') or '').strip()
         new_idx = int(new_settings.get('camera_index', 0))
@@ -1677,11 +2264,15 @@ class _IPCamGrabber:
         self._frame = None
         self._stopped = False
         self._mode = None
+        self._is_video_file = os.path.isfile(url)
         self.cap = None
-        os.environ.setdefault('OPENCV_FFMPEG_CAPTURE_OPTIONS', 'rtsp_transport;tcp|fflags;nobuffer|flags;low_delay')
-        self.cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
-        if not self.cap.isOpened():
+        if self._is_video_file:
             self.cap = cv2.VideoCapture(url)
+        else:
+            os.environ.setdefault('OPENCV_FFMPEG_CAPTURE_OPTIONS', 'rtsp_transport;tcp|fflags;nobuffer|flags;low_delay')
+            self.cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
+            if not self.cap.isOpened():
+                self.cap = cv2.VideoCapture(url)
         if self.cap.isOpened():
             self._mode = 'cv2'
             self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
@@ -1704,10 +2295,12 @@ class _IPCamGrabber:
                 print(f"[!] [IP-CAMERA] HTTP MJPEG fallback error: {e}")
 
     def _resize_if_needed(self, frame):
-        if self.target_w > 0 and self.target_h > 0:
-            h, w = frame.shape[:2]
-            if w > self.target_w:
-                return cv2.resize(frame, (self.target_w, int(h * (self.target_w / w))))
+        max_dim = max(self.target_w or 0, self.target_h or 0, 640)
+        h, w = frame.shape[:2]
+        longest = max(w, h)
+        if longest > max_dim:
+            scale = max_dim / float(longest)
+            return cv2.resize(frame, (int(w * scale), int(h * scale)))
         return frame
 
     def _loop(self):
@@ -1717,6 +2310,10 @@ class _IPCamGrabber:
                 resized = self._resize_if_needed(frame)
                 with self._lock:
                     self._frame = resized
+                if self._is_video_file:
+                    time.sleep(0.033)
+            elif self._is_video_file:
+                self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
             else:
                 time.sleep(0.02)
 
@@ -1774,7 +2371,7 @@ class _IPCamGrabber:
 
 def _open_camera_from_settings(cfg):
     src_type = cfg.get('camera_source_type', 'local')
-    ip_url = (cfg.get('ip_camera_url') or '').strip()
+    ip_url = (cfg.get('ip_camera_url') or '').strip().strip('"').strip("'")
     cam_w = int(cfg.get('camera_width', 1280))
     cam_h = int(cfg.get('camera_height', 720))
 

@@ -892,7 +892,7 @@
         <!-- กรอบสแกน QR Code (มีเส้นสแกนเลเซอร์ + สั่นเตือนสีแดงเมื่อไม่พบข้อมูล) -->
         <div class="qr-scanner-frame" id="qrScannerFrame">
           <div class="qr-scanner-laser"></div>
-          <div class="qr-scanner-label" id="qrScannerLabel">ถือบัตรให้อยู่ในระยะกล้อง</div>
+          <div class="qr-scanner-label" id="qrScannerLabel" style="display: none;">ถือบัตรให้อยู่ในระยะกล้อง</div>
         </div>
 
         <!-- Center Countdown Overlay (ตัวเลข 5 วินาที กลางจอ เพียวๆ คลีน มินิมอล) -->
@@ -1589,6 +1589,7 @@
     const OK_COOLDOWN_MS = 2200;
 
     let okGestureEnabled = {{ 'true' if ok_gesture_enabled is not defined or ok_gesture_enabled else 'false' }};
+    let okGestureType = '{{ ok_gesture_type|default("ok") }}';
     let handLandmarker = null;
     let gestureModelLoading = false;
     let gestureLoopTimer = null;
@@ -1600,7 +1601,22 @@
     const gestureCanvas = document.createElement('canvas');
     const gestureCtx = gestureCanvas.getContext('2d', { willReadFrequently: false });
 
-    function applyOkGestureSetting(enabled) {
+    function getGesturePromptText() {
+      const titleEl = document.getElementById('okGestureTitle');
+      if (okGestureType === 'thumb_up') {
+        if (titleEl) titleEl.textContent = 'ชูนิ้วโป้งหน้ากล้องเพื่อเริ่ม';
+        return 'ชูนิ้วโป้ง (Thumb Up) ค้างไว้สักครู่';
+      }
+      if (okGestureType === 'open_palm') {
+        if (titleEl) titleEl.textContent = 'แบมือหน้ากล้องเพื่อเริ่ม';
+        return 'แบมือ 5 นิ้ว (Open Palm) ค้างไว้สักครู่';
+      }
+      if (titleEl) titleEl.textContent = 'ทำท่า OK หน้ากล้องเพื่อเริ่ม';
+      return 'ชูนิ้วทำท่า OK ค้างไว้สักครู่';
+    }
+
+    function applyOkGestureSetting(enabled, gestureType) {
+      if (gestureType) okGestureType = gestureType;
       const next = !!enabled;
       const hint = document.getElementById('okGestureHint');
       if (hint) {
@@ -1623,7 +1639,7 @@
         if (!handLandmarker && !gestureModelLoading) {
           initOkGestureDetector();
         } else if (handLandmarker && uiStep === 'ready') {
-          setOkProgress(0, false, 'ชูนิ้วทำท่า OK ค้างไว้สักครู่');
+          setOkProgress(0, false, getGesturePromptText());
           scheduleOkGestureLoop();
         }
       }
@@ -1670,21 +1686,68 @@
     function isOkHandGesture(lm, w, h) {
       if (!lm || lm.length < 21) return false;
       const palmSize = Math.max(distPx(lm[0], lm[9], w, h), distPx(lm[5], lm[17], w, h), 1);
+      // Reject tiny/distant hands in the background
+      if (palmSize < Math.min(w, h) * 0.08) return false;
+
+      // Require thumb tip (4) and index tip (8) to genuinely touch/pinch
       const pinchDist = distPx(lm[4], lm[8], w, h) / palmSize;
-      if (pinchDist > 0.45) return false;
+      if (pinchDist > 0.28) return false;
 
       // Reject closed fist where index tip is tucked near the wrist
-      if (distPx(lm[8], lm[0], w, h) / palmSize < 0.72) return false;
+      if (distPx(lm[8], lm[0], w, h) / palmSize < 0.80) return false;
 
-      // Require middle, ring, and pinky fingers extended
-      const middleExt = isFingerExtended(lm, 12, 10, 9, w, h, 1.07, 1.24);
-      const ringExt = isFingerExtended(lm, 16, 14, 13, w, h, 1.03, 1.18);
-      const pinkyExt = isFingerExtended(lm, 20, 18, 17, w, h, 1.03, 1.15);
+      // Require middle, ring, and pinky fingers clearly extended
+      const middleExt = isFingerExtended(lm, 12, 10, 9, w, h, 1.12, 1.24);
+      const ringExt = isFingerExtended(lm, 16, 14, 13, w, h, 1.08, 1.18);
+      const pinkyExt = isFingerExtended(lm, 20, 18, 17, w, h, 1.06, 1.15);
       if (!middleExt || !ringExt || !pinkyExt) return false;
 
       // Ensure middle fingertip is clearly separated from thumb-index pinch
-      if (distPx(lm[12], lm[8], w, h) / palmSize < 0.35) return false;
+      if (distPx(lm[12], lm[8], w, h) / palmSize < 0.40) return false;
       return true;
+    }
+
+    function jointAngleDeg(a, b, c, w, h) {
+      const bax = (a.x - b.x) * w, bay = (a.y - b.y) * h;
+      const bcx = (c.x - b.x) * w, bcy = (c.y - b.y) * h;
+      const dot = bax * bcx + bay * bcy;
+      const mag = Math.max(Math.hypot(bax, bay) * Math.hypot(bcx, bcy), 1e-6);
+      return Math.acos(Math.max(-1, Math.min(1, dot / mag))) * (180 / Math.PI);
+    }
+
+    function isThumbUpGesture(lm, w, h) {
+      if (!lm || lm.length < 21) return false;
+      const palmSize = Math.max(distPx(lm[0], lm[9], w, h), distPx(lm[5], lm[17], w, h), 1);
+      if (palmSize < Math.min(w, h) * 0.08) return false;
+      // Thumb pointing upward & straight
+      if (!(lm[4].y < lm[3].y && lm[3].y < lm[2].y)) return false;
+      if (jointAngleDeg(lm[2], lm[3], lm[4], w, h) < 140) return false;
+      if (distPx(lm[4], lm[5], w, h) / palmSize < 0.45) return false;
+      // All 4 other fingers curled (not extended)
+      const idxCurled = jointAngleDeg(lm[5], lm[6], lm[7], w, h) < 130;
+      const midCurled = jointAngleDeg(lm[9], lm[10], lm[11], w, h) < 130;
+      const rngCurled = jointAngleDeg(lm[13], lm[14], lm[15], w, h) < 130;
+      const pnkCurled = jointAngleDeg(lm[17], lm[18], lm[19], w, h) < 130;
+      return idxCurled && midCurled && rngCurled && pnkCurled;
+    }
+
+    function isOpenPalmGesture(lm, w, h) {
+      if (!lm || lm.length < 21) return false;
+      const palmSize = Math.max(distPx(lm[0], lm[9], w, h), distPx(lm[5], lm[17], w, h), 1);
+      if (palmSize < Math.min(w, h) * 0.08) return false;
+      // All 4 fingers clearly extended
+      const idxExt = jointAngleDeg(lm[5], lm[6], lm[7], w, h) > 150 && isFingerExtended(lm, 8, 6, 5, w, h, 1.12, 1.24);
+      const midExt = jointAngleDeg(lm[9], lm[10], lm[11], w, h) > 150 && isFingerExtended(lm, 12, 10, 9, w, h, 1.12, 1.24);
+      const rngExt = jointAngleDeg(lm[13], lm[14], lm[15], w, h) > 150 && isFingerExtended(lm, 16, 14, 13, w, h, 1.08, 1.18);
+      const pnkExt = jointAngleDeg(lm[17], lm[18], lm[19], w, h) > 150 && isFingerExtended(lm, 20, 18, 17, w, h, 1.06, 1.15);
+      const thumbExt = distPx(lm[4], lm[5], w, h) / palmSize > 0.45;
+      return idxExt && midExt && rngExt && pnkExt && thumbExt;
+    }
+
+    function matchesSelectedGesture(lm, w, h) {
+      if (okGestureType === 'thumb_up') return isThumbUpGesture(lm, w, h);
+      if (okGestureType === 'open_palm') return isOpenPalmGesture(lm, w, h);
+      return isOkHandGesture(lm, w, h);
     }
 
     async function initOkGestureDetector() {
@@ -1703,7 +1766,7 @@
             numHands: 1,
             minHandDetectionConfidence: OK_HAND_CONFIDENCE,
             minHandPresenceConfidence: OK_HAND_CONFIDENCE,
-            minTrackingConfidence: 0.5
+            minTrackingConfidence: 0.65
           });
         } catch (gpuErr) {
           handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
@@ -1712,10 +1775,10 @@
             numHands: 1,
             minHandDetectionConfidence: OK_HAND_CONFIDENCE,
             minHandPresenceConfidence: OK_HAND_CONFIDENCE,
-            minTrackingConfidence: 0.5
+            minTrackingConfidence: 0.65
           });
         }
-        setOkProgress(0, false, 'ชูนิ้วทำท่า OK ค้างไว้สักครู่');
+        setOkProgress(0, false, getGesturePromptText());
         if (uiStep === 'ready') scheduleOkGestureLoop();
       } catch (err) {
         const hint = document.getElementById('okGestureHint');
@@ -1742,7 +1805,7 @@
       }
       if (step === 'ready' && okGestureEnabled) {
         const readyMsg = handLandmarker
-          ? 'ชูนิ้วทำท่า OK ค้างไว้สักครู่'
+          ? getGesturePromptText()
           : 'กำลังเตรียมกล้อง...';
         setOkProgress(0, false, readyMsg);
         if (handLandmarker) scheduleOkGestureLoop();
@@ -1778,7 +1841,7 @@
           lastVideoTs = videoTs;
           const res = handLandmarker.detectForVideo(gestureCanvas, videoTs);
           const foundOk = Array.isArray(res.landmarks) &&
-            res.landmarks.some((lm) => isOkHandGesture(lm, targetW, targetH));
+            res.landmarks.some((lm) => matchesSelectedGesture(lm, targetW, targetH));
 
           if (foundOk) {
             okLastSeenAt = now;
@@ -1803,7 +1866,7 @@
               const pct = (okHoldMs / OK_HOLD_MS) * 100;
               setOkProgress(pct, true, `กำลังยืนยัน · ${Math.round(pct)}%`);
             } else {
-              setOkProgress(0, false, 'ชูนิ้วทำท่า OK ค้างไว้สักครู่');
+              setOkProgress(0, false, getGesturePromptText());
             }
           }
         } catch (e) {
