@@ -454,6 +454,36 @@
           </div>
 
           <div class="form-group">
+            <label for="authModeSelect">โหมดยืนยันตัวตนก่อนตรวจ (Kiosk Authentication Mode):</label>
+            <select id="authModeSelect" onchange="switchAuthModeQuick(this.value)" style="border: 2px solid var(--green); font-weight: 600;">
+              <option value="qr">สแกน QR Code บัตรพนักงาน (Scan QR Code)</option>
+              <option value="face">สแกนใบหน้าอัจฉริยะ (Face ID - InsightFace)</option>
+            </select>
+            <div class="form-hint">เลือกระหว่างให้พนักงานสแกนบัตร QR Code หรือสแกนใบหน้า (Face ID) ที่หน้า Kiosk</div>
+          </div>
+
+          <div class="form-group">
+            <label for="camSourceType">แหล่งที่มาของกล้อง (Camera Source):</label>
+            <select id="camSourceType" onchange="toggleCamSourceType(this.value)">
+              <option value="local">กล้องในเครื่อง (USB / Built-in Webcam)</option>
+              <option value="ip">IP Camera / กล้องมือถือ (HTTP MJPEG / RTSP)</option>
+            </select>
+          </div>
+
+          <div class="form-group" id="ipCamUrlGroup" style="display:none; background:#f8fafc; padding:0.75rem; border:1px solid #cbd5e1; border-radius:8px;">
+            <label for="ipCameraUrl">IP Camera Stream URL (HTTP / RTSP):</label>
+            <div style="display:flex; gap:0.5rem; margin-top:0.25rem;">
+              <input type="text" id="ipCameraUrl" placeholder="เช่น http://192.168.1.50:8080/video หรือ rtsp://..." style="flex:1; padding:0.5rem 0.75rem; border:1px solid var(--line); border-radius:6px; font-family:monospace;">
+              <button type="button" class="btn btn-primary" onclick="saveIpCameraQuick()">เชื่อมต่อ</button>
+            </div>
+            <div class="form-hint" style="margin-top:0.35rem;">
+              • แอป <b>IP Webcam</b> (Android): <code>http://&lt;IP-มือถือ&gt;:8080/video</code><br>
+              • แอป <b>DroidCam</b>: <code>http://&lt;IP-มือถือ&gt;:4747/video</code><br>
+              • กล้องวงจรปิด RTSP: <code>rtsp://user:pass@&lt;IP&gt;:554/stream1</code>
+            </div>
+          </div>
+
+          <div class="form-group" id="localCamGroup">
             <label for="camDeviceSelect">เลือกอุปกรณ์กล้อง (Camera Device / Index):</label>
             <select id="camDeviceSelect" onchange="switchCameraQuick(this.value)">
               <option value="0">กำลังค้นหากล้องในเครื่อง...</option>
@@ -626,6 +656,45 @@
 
   <!-- TAB 3: Employee Management -->
   <div id="pane-emp" class="tab-pane">
+    <section style="margin-bottom: 1.25rem; border: 1.5px solid #bfdbfe; background: #f8fafc;">
+      <h2>ลงทะเบียนใบหน้า (Face ID Registration — InsightFace)</h2>
+      <div class="grid-2" style="gap: 1.25rem; align-items: start;">
+        <div>
+          <div class="form-group">
+            <label for="faceRegName">ชื่อ-นามสกุล พนักงาน <span style="color:var(--red)">*</span></label>
+            <input type="text" id="faceRegName" placeholder="เช่น นายสมชาย ใจดี" style="width:100%; padding:0.55rem 0.75rem; border:1px solid var(--line); border-radius:8px;">
+          </div>
+          <div class="form-group">
+            <label for="faceRegCode">รหัสพนักงาน (ไม่บังคับ — เว้นว่างระบบจะสร้างให้อัตโนมัติ)</label>
+            <input type="text" id="faceRegCode" placeholder="เช่น EMP-001 หรือเว้นว่าง" style="width:100%; padding:0.55rem 0.75rem; border:1px solid var(--line); border-radius:8px;">
+          </div>
+          <div class="form-group">
+            <label for="faceRegFile">วิธีที่ 1: อัปโหลดรูปภาพใบหน้า</label>
+            <input type="file" id="faceRegFile" accept="image/*" onchange="previewFaceUpload(this)" style="width:100%;">
+          </div>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.75rem;">
+            <button type="button" class="btn btn-secondary" onclick="startFaceCam()">เปิดกล้องสแกนใบหน้า</button>
+            <button type="button" class="btn btn-secondary" id="faceCaptureBtn" onclick="captureFacePhoto()" style="display:none; background:#0ea5e9; color:#fff;">ถ่ายภาพจากกล้อง</button>
+            <button type="button" class="btn btn-primary" onclick="registerFaceId()">บันทึก Face ID</button>
+          </div>
+          <div id="faceRegStatus" style="margin-top:0.65rem; font-size:0.9rem; font-weight:600;"></div>
+          <div style="margin-top:1rem; padding-top:0.85rem; border-top:1px dashed #cbd5e1;">
+            <label for="faceTestFile" style="font-weight:600; font-size:0.9rem;">ทดสอบระบุตัวตน (Test Face ID ด้วยรูปภาพ):</label>
+            <div style="display:flex; gap:0.5rem; align-items:center; margin-top:0.35rem; flex-wrap:wrap;">
+              <input type="file" id="faceTestFile" accept="image/*" style="flex:1; min-width:180px;">
+              <button type="button" class="btn btn-secondary" onclick="testFaceIdUpload()" style="background:#0f766e; color:#fff;">ทดสอบสแกน</button>
+            </div>
+            <div id="faceTestResult" style="margin-top:0.5rem; font-size:0.9rem; font-weight:600;"></div>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; background:#0f172a; border-radius:10px; padding:0.75rem; min-height:220px;">
+          <video id="faceRegVideo" autoplay playsinline muted style="display:none; width:100%; max-height:240px; border-radius:8px; object-fit:cover;"></video>
+          <img id="faceRegPreview" src="" alt="Face Preview" style="display:none; width:100%; max-height:240px; border-radius:8px; object-fit:contain;">
+          <div id="faceRegPlaceholder" style="color:#94a3b8; font-size:0.9rem; text-align:center;">เลือกรูปภาพ หรือกด "เปิดกล้องสแกนใบหน้า"</div>
+          <canvas id="faceRegCanvas" style="display:none;"></canvas>
+        </div>
+      </div>
+    </section>
     <div class="grid-2" style="margin-bottom:1.5rem;">
       <section>
         <h2>เพิ่มพนักงานรายคนพร้อมรูปโปรไฟล์ (Add with Profile Photo)</h2>
@@ -2364,6 +2433,234 @@ loadSettings();
 loadLogsAndData();
 startPreview();
 setInterval(loadLogsAndData, 4000);
+async function switchAuthModeQuick(mode) {
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ auth_mode: mode })
+    });
+    if (res.ok) {
+      showToast(mode === 'face' ? 'เปลี่ยนเป็นโหมด Face ID แล้ว' : 'เปลี่ยนเป็นโหมดสแกน QR Code แล้ว');
+    }
+  } catch (e) {
+    console.error('Failed to switch auth mode:', e);
+  }
+}
+
+function toggleCamSourceType(val) {
+  const ipGrp = document.getElementById('ipCamUrlGroup');
+  const locGrp = document.getElementById('localCamGroup');
+  if (ipGrp) ipGrp.style.display = (val === 'ip') ? 'block' : 'none';
+  if (locGrp) locGrp.style.display = (val === 'ip') ? 'none' : 'block';
+  if (val === 'local') {
+    fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ camera_source_type: 'local' })
+    }).then(() => showToast('สลับเป็นกล้องในเครื่องแล้ว'));
+  }
+}
+
+async function saveIpCameraQuick() {
+  const url = (document.getElementById('ipCameraUrl').value || '').trim();
+  if (!url) {
+    alert('กรุณากรอก IP Camera URL ก่อน');
+    return;
+  }
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ camera_source_type: 'ip', ip_camera_url: url })
+    });
+    if (res.ok) {
+      showToast('เชื่อมต่อ IP Camera เรียบร้อยแล้ว');
+      const preview = document.getElementById('camPreview');
+      if (preview) preview.src = '/video_feed?clean=1&t=' + Date.now();
+    }
+  } catch (e) {
+    console.error('Failed to save IP camera:', e);
+  }
+}
+
+(async function initAuthModeSelect() {
+  try {
+    const res = await fetch('/api/settings');
+    if (res.ok) {
+      const cfg = await res.json();
+      const sel = document.getElementById('authModeSelect');
+      if (sel && cfg.auth_mode) sel.value = cfg.auth_mode;
+      const srcSel = document.getElementById('camSourceType');
+      const ipInput = document.getElementById('ipCameraUrl');
+      if (ipInput && cfg.ip_camera_url) ipInput.value = cfg.ip_camera_url;
+      if (srcSel && cfg.camera_source_type) {
+        srcSel.value = cfg.camera_source_type;
+        const ipGrp = document.getElementById('ipCamUrlGroup');
+        const locGrp = document.getElementById('localCamGroup');
+        if (ipGrp) ipGrp.style.display = (cfg.camera_source_type === 'ip') ? 'block' : 'none';
+        if (locGrp) locGrp.style.display = (cfg.camera_source_type === 'ip') ? 'none' : 'block';
+      }
+    }
+  } catch (e) {}
+})();
+
+let _faceCamStream = null;
+let _faceCapturedBase64 = null;
+let _faceUsingIpFeed = false;
+
+function previewFaceUpload(input) {
+  stopFaceCam();
+  _faceCapturedBase64 = null;
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = document.getElementById('faceRegPreview');
+    img.src = e.target.result;
+    img.style.display = 'block';
+    document.getElementById('faceRegPlaceholder').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+async function startFaceCam() {
+  stopFaceCam();
+  _faceCapturedBase64 = null;
+  _faceUsingIpFeed = false;
+  document.getElementById('faceRegFile').value = '';
+  const video = document.getElementById('faceRegVideo');
+  const preview = document.getElementById('faceRegPreview');
+  const placeholder = document.getElementById('faceRegPlaceholder');
+  const capBtn = document.getElementById('faceCaptureBtn');
+  try {
+    _faceCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+    video.srcObject = _faceCamStream;
+    video.style.display = 'block';
+    preview.style.display = 'none';
+    placeholder.style.display = 'none';
+    capBtn.style.display = 'inline-block';
+  } catch (err) {
+    // Fallback to server camera (/video_feed?clean=1) e.g. DroidCam / IP Camera
+    _faceUsingIpFeed = true;
+    video.style.display = 'none';
+    preview.src = '/video_feed?clean=1&t=' + Date.now();
+    preview.style.display = 'block';
+    placeholder.style.display = 'none';
+    capBtn.style.display = 'inline-block';
+    document.getElementById('faceRegStatus').innerHTML = '<span style="color:var(--blue);">กำลังใช้ภาพจากกล้อง Kiosk / IP Camera — กด "ถ่ายภาพจากกล้อง" ได้เลย</span>';
+  }
+}
+
+function stopFaceCam() {
+  if (_faceCamStream) {
+    _faceCamStream.getTracks().forEach(t => t.stop());
+    _faceCamStream = null;
+  }
+  _faceUsingIpFeed = false;
+  const video = document.getElementById('faceRegVideo');
+  const capBtn = document.getElementById('faceCaptureBtn');
+  if (video) video.style.display = 'none';
+  if (capBtn) capBtn.style.display = 'none';
+}
+
+function captureFacePhoto() {
+  const video = document.getElementById('faceRegVideo');
+  const canvas = document.getElementById('faceRegCanvas');
+  const preview = document.getElementById('faceRegPreview');
+  if (_faceUsingIpFeed) {
+    if (!preview.naturalWidth) return;
+    canvas.width = preview.naturalWidth;
+    canvas.height = preview.naturalHeight;
+    canvas.getContext('2d').drawImage(preview, 0, 0);
+    _faceCapturedBase64 = canvas.toDataURL('image/jpeg', 0.92);
+    preview.src = _faceCapturedBase64;
+    preview.style.display = 'block';
+    stopFaceCam();
+    return;
+  }
+  if (!video.videoWidth) return;
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  _faceCapturedBase64 = canvas.toDataURL('image/jpeg', 0.92);
+  preview.src = _faceCapturedBase64;
+  preview.style.display = 'block';
+  stopFaceCam();
+}
+
+async function registerFaceId() {
+  const name = (document.getElementById('faceRegName').value || '').trim();
+  const code = (document.getElementById('faceRegCode').value || '').trim();
+  const fileInput = document.getElementById('faceRegFile');
+  const statusEl = document.getElementById('faceRegStatus');
+
+  if (!name) {
+    statusEl.innerHTML = '<span style="color:var(--red);">กรุณากรอกชื่อพนักงาน</span>';
+    return;
+  }
+  statusEl.innerHTML = '<span style="color:var(--blue);">กำลังประมวลผลใบหน้าด้วย InsightFace...</span>';
+
+  try {
+    let res;
+    if (fileInput.files && fileInput.files[0]) {
+      const fd = new FormData();
+      fd.append('name', name);
+      if (code) fd.append('code', code);
+      fd.append('photo', fileInput.files[0]);
+      res = await fetch('/api/face_id/register', { method: 'POST', body: fd });
+    } else if (_faceCapturedBase64) {
+      res = await fetch('/api/face_id/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, code, image_base64: _faceCapturedBase64 })
+      });
+    } else {
+      statusEl.innerHTML = '<span style="color:var(--red);">กรุณาอัปโหลดรูปภาพ หรือถ่ายภาพจากกล้อง</span>';
+      return;
+    }
+
+    const data = await res.json();
+    if (!res.ok || data.status !== 'success') {
+      statusEl.innerHTML = `<span style="color:var(--red);">${data.message || 'ลงทะเบียนไม่สำเร็จ'}</span>`;
+      return;
+    }
+    statusEl.innerHTML = `<span style="color:var(--green);">ลงทะเบียนสำเร็จ! (${data.code}: ${data.name})</span>`;
+    document.getElementById('faceRegName').value = '';
+    document.getElementById('faceRegCode').value = '';
+    document.getElementById('faceRegFile').value = '';
+    _faceCapturedBase64 = null;
+    if (typeof loadEmployees === 'function') loadEmployees();
+  } catch (err) {
+    statusEl.innerHTML = `<span style="color:var(--red);">เกิดข้อผิดพลาด: ${err.message}</span>`;
+  }
+}
+async function testFaceIdUpload() {
+  const fileInput = document.getElementById('faceTestFile');
+  const resEl = document.getElementById('faceTestResult');
+  if (!fileInput.files || !fileInput.files[0]) {
+    resEl.innerHTML = '<span style="color:var(--red);">กรุณาเลือกรูปภาพสำหรับทดสอบ</span>';
+    return;
+  }
+  resEl.innerHTML = '<span style="color:var(--blue);">กำลังวิเคราะห์ใบหน้า...</span>';
+  const fd = new FormData();
+  fd.append('photo', fileInput.files[0]);
+  try {
+    const res = await fetch('/api/face_id/test', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok || data.status !== 'success') {
+      resEl.innerHTML = `<span style="color:var(--red);">${data.message || 'ทดสอบไม่สำเร็จ'}</span>`;
+      return;
+    }
+    if (data.matched) {
+      resEl.innerHTML = `<span style="color:var(--green);">พบข้อมูล: ${data.name} (${data.code}) — ความมั่นใจ ${data.score}%</span>`;
+    } else {
+      resEl.innerHTML = `<span style="color:var(--red);">ไม่พบใบหน้าที่ตรงกันในระบบ (ความคล้ายสูงสุด ${data.score}%)</span>`;
+    }
+  } catch (err) {
+    resEl.innerHTML = `<span style="color:var(--red);">เกิดข้อผิดพลาด: ${err.message}</span>`;
+  }
+}
 </script>
 
 </body>

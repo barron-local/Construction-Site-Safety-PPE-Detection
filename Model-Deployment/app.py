@@ -55,6 +55,8 @@ DEFAULT_SETTINGS = {
     'instance_reset_timeout': 5,
     'detection_mode': 'single',  # 'single' or 'multi'
     'camera_index': 1,
+    'camera_source_type': 'local',  # 'local' or 'ip'
+    'ip_camera_url': '',
     'camera_width': 640,
     'camera_height': 320,
     'device': 'gpu',
@@ -66,6 +68,7 @@ DEFAULT_SETTINGS = {
     'ok_gesture_enabled': True,  # เปิด/ปิดการทำท่า OK หน้ากล้องเพื่อกดเริ่มตรวจบนหน้า /kiosk
     'ok_hold_ms': 900,           # ระยะเวลาค้างท่า OK (มิลลิวินาที)
     'ok_hand_confidence': 0.7,   # ความมั่นใจขั้นต่ำในการตรวจจับมือท่า OK (0.3 - 0.95)
+    'auth_mode': 'qr',           # 'qr' (สแกน QR Code) or 'face' (สแกนใบหน้า Face ID)
     'line_notify': {
         'enabled': True,
         'channel_token': 'M1HjE50YXcJSL2hj6sNPqSdAveY8+SZ7FCav7MRBKOwXexzGqytHsDYQRr9GtyfQKG7rhffbmaH3OdfVMV0ZMnqvaDpcz0kiYzm3IPPh2pXuQaXa5x8aqoKHDl9tR8xRIEEpqBTu+wQC+0pbVyZCtgdB04t89/1O/w1cDnyilFU=',
@@ -674,7 +677,7 @@ def generate_frames(clean=False):
     frame_count = 0
     qr_standard = cv2.QRCodeDetector()
     qr_aruco = cv2.QRCodeDetectorAruco() if hasattr(cv2, 'QRCodeDetectorAruco') else qr_standard
-    face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+    face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml') if (hasattr(cv2, 'CascadeClassifier') and hasattr(cv2, 'data')) else None
     
     while streaming:
         try:
@@ -801,9 +804,28 @@ def generate_frames(clean=False):
                         d['facing_camera'] = False
 
             kiosk_state = kiosk.update(stabilized_dets, frame.shape, current_settings, is_valid_employee=is_valid_emp)
-            # สแกน QR Code เฉพาะเมื่ออยู่ในขั้นตอน 'ระบุตัวตน' (kiosk.is_qr_enabled())
-            # ใช้ Dual-Engine (Standard + ArUco SOTA) + Multi-scale Contrast Enhancement ให้อ่านติดทันทีใน 0.05 วินาที
-            if kiosk.is_qr_enabled() and (frame_count % 2 == 0):
+            # ระบุตัวตนเฉพาะเมื่ออยู่ในขั้นตอน 'ระบุตัวตน' (kiosk.is_qr_enabled())
+            auth_mode = current_settings.get('auth_mode', 'qr')
+            if kiosk.is_qr_enabled() and auth_mode == 'face' and (frame_count % 5 == 0):
+                try:
+                    import face_id
+                    matched_code, score, is_live, live_score, live_reason = face_id.recognize_face_with_liveness(frame)
+                    if is_live and matched_code and checklog.employee_exists(matched_code):
+                        kiosk._face_feedback = None
+                        kiosk._face_feedback_until = 0
+                        recorder.set_code(matched_code)
+                        kiosk.disable_qr()
+                    elif not is_live and live_reason and 'ไม่พบใบหน้า' not in live_reason:
+                        kiosk._face_feedback = {'status': 'spoof', 'message': live_reason}
+                        kiosk._face_feedback_until = time.time() + 2.5
+                    elif is_live and matched_code is None and live_reason == 'ไม่พบใบหน้าที่ตรงกันในระบบ':
+                        kiosk._face_feedback = {'status': 'unknown', 'message': 'ไม่พบข้อมูลใบหน้าในระบบ กรุณาลงทะเบียนก่อน'}
+                        kiosk._face_feedback_until = time.time() + 2.5
+                    elif time.time() > getattr(kiosk, '_face_feedback_until', 0):
+                        kiosk._face_feedback = None
+                except Exception as e:
+                    print(f"[FaceID] Recognition error: {e}")
+            elif kiosk.is_qr_enabled() and auth_mode != 'face' and (frame_count % 2 == 0):
                 code = ''
                 try:
                     # เครื่องยนต์ที่ 1: OpenCV Standard Detector (เก่งเรื่องภาพเอียงและภาพเบลอจากการขยับมือ)
@@ -946,6 +968,15 @@ def settings():
     """Settings page"""
     return render_template('settings.html')
 
+@app.after_request
+def add_no_cache_headers(response):
+    if response.content_type and 'text/html' in response.content_type:
+        response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+    return response
+
+
 @app.route('/kiosk')
 def kiosk_page():
     """Pass/fail checkpoint screen"""
@@ -1038,6 +1069,8 @@ def kiosk_state_api():
     else:
         state['latest_log'] = None
 
+    state['auth_mode'] = current_settings.get('auth_mode', 'qr')
+    state['face_feedback'] = getattr(kiosk, '_face_feedback', None) if kiosk.is_qr_enabled() else None
     return jsonify(state)
 
 @app.route('/changelog')
@@ -1233,6 +1266,122 @@ def api_employee_detail_or_delete(code):
         'history': history
     })
 
+@app.route('/api/face_id/status', methods=['GET'])
+def api_face_id_status():
+    import face_id
+    return jsonify({
+        'auth_mode': current_settings.get('auth_mode', 'qr'),
+        'registered_codes': sorted(list(face_id.list_registered_faces())),
+    })
+
+
+@app.route('/api/face_id/register', methods=['POST'])
+def api_face_id_register():
+    import base64
+    import face_id
+
+    name = ''
+    code = ''
+    img = None
+
+    if request.content_type and 'multipart/form-data' in request.content_type:
+        name = (request.form.get('name') or '').strip()
+        code = (request.form.get('code') or '').strip()
+        file = request.files.get('photo')
+        if file:
+            raw = file.read()
+            arr = np.frombuffer(raw, dtype=np.uint8)
+            img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    else:
+        data = request.get_json(silent=True) or {}
+        name = (data.get('name') or '').strip()
+        code = (data.get('code') or '').strip()
+        b64 = data.get('image_base64') or ''
+        if ',' in b64:
+            b64 = b64.split(',', 1)[1]
+        if b64:
+            raw = base64.b64decode(b64)
+            arr = np.frombuffer(raw, dtype=np.uint8)
+            img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+
+    if img is None:
+        return jsonify({'status': 'error', 'message': 'กรุณาถ่ายภาพหรืออัปโหลดรูปใบหน้า'}), 400
+
+    if not code:
+        if not name:
+            return jsonify({'status': 'error', 'message': 'กรุณากรอกชื่อพนักงาน'}), 400
+        code = f"FACE-{int(time.time() * 1000) % 1000000:06d}"
+
+    if not checklog.employee_exists(code):
+        if not name:
+            return jsonify({'status': 'error', 'message': 'กรุณากรอกชื่อพนักงาน'}), 400
+        checklog.add_employees(f"{code},{name}")
+
+    ok, msg = face_id.register_face(code, img)
+    if not ok:
+        return jsonify({'status': 'error', 'message': msg}), 400
+
+    # Also save as employee photo for display in UI
+    try:
+        _, buf = cv2.imencode('.jpg', img, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
+        checklog.set_employee_photo(code, buf.tobytes())
+    except Exception as e:
+        print(f"[FaceID] Warning saving employee photo: {e}")
+
+    return jsonify({'status': 'success', 'message': msg, 'code': code, 'name': name})
+
+
+@app.route('/api/face_id/test', methods=['POST'])
+def api_face_id_test():
+    import face_id
+    file = request.files.get('photo')
+    if not file:
+        return jsonify({'status': 'error', 'message': 'กรุณาเลือกรูปภาพสำหรับทดสอบ'}), 400
+    raw = file.read()
+    arr = np.frombuffer(raw, dtype=np.uint8)
+    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    if img is None:
+        return jsonify({'status': 'error', 'message': 'ไฟล์ภาพไม่ถูกต้อง'}), 400
+
+    matched_code, score, is_live, live_score, live_reason = face_id.recognize_face_with_liveness(img)
+    if not is_live:
+        return jsonify({
+            'status': 'success',
+            'matched': False,
+            'is_live': False,
+            'liveness_score': round(float(live_score) * 100, 1),
+            'score': 0.0,
+            'message': live_reason,
+        })
+    if matched_code:
+        emp = checklog.get_employee(matched_code) if hasattr(checklog, 'get_employee') else None
+        name = emp['name'] if emp and 'name' in emp else matched_code
+        return jsonify({
+            'status': 'success',
+            'matched': True,
+            'is_live': True,
+            'liveness_score': round(float(live_score) * 100, 1),
+            'code': matched_code,
+            'name': name,
+            'score': round(float(score) * 100, 1),
+        })
+    return jsonify({
+        'status': 'success',
+        'matched': False,
+        'is_live': True,
+        'liveness_score': round(float(live_score) * 100, 1),
+        'score': round(float(score) * 100, 1),
+        'message': 'ไม่พบใบหน้าที่ตรงกันในระบบ',
+    })
+
+
+@app.route('/api/face_id/<code>', methods=['DELETE'])
+def api_face_id_delete(code):
+    import face_id
+    face_id.delete_face(code)
+    return jsonify({'status': 'success'})
+
+
 @app.route('/api/kiosk_start_badge', methods=['POST'])
 def api_kiosk_start_badge():
     """ผู้ใช้กดปุ่ม 'เริ่มตรวจ' เพื่อเข้าสู่หน้า 'ระบุตัวตน' -> เปิดสแกน QR Code"""
@@ -1389,10 +1538,14 @@ def update_settings():
             load_model(new_model)
 
         # Check if camera parameters changed
+        old_src = current_settings.get('camera_source_type', 'local')
+        old_ip_url = current_settings.get('ip_camera_url', '')
+        new_src = new_settings.get('camera_source_type', 'local')
+        new_ip_url = (new_settings.get('ip_camera_url') or '').strip()
         new_idx = int(new_settings.get('camera_index', 0))
         new_w = int(new_settings.get('camera_width', 1280))
         new_h = int(new_settings.get('camera_height', 720))
-        cam_changed = (old_idx != new_idx or old_w != new_w or old_h != new_h)
+        cam_changed = (old_idx != new_idx or old_w != new_w or old_h != new_h or old_src != new_src or old_ip_url != new_ip_url)
         
         # Check if render device changed (GPU <-> CPU)
         if 'device' in new_settings:
@@ -1415,13 +1568,7 @@ def update_settings():
                         pass
                     camera = None
                 time.sleep(0.15)
-                camera = cv2.VideoCapture(new_idx, cv2.CAP_DSHOW)
-                if not camera.isOpened():
-                    camera = cv2.VideoCapture(new_idx)
-                camera.set(cv2.CAP_PROP_FRAME_WIDTH, new_w)
-                camera.set(cv2.CAP_PROP_FRAME_HEIGHT, new_h)
-                camera.set(cv2.CAP_PROP_FPS, 60)
-                camera.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                camera = _open_camera_from_settings(new_settings)
             streaming = True
         
         if save_settings_to_file(new_settings):
@@ -1519,30 +1666,151 @@ def reset_settings():
     except Exception as e:
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
+class _IPCamGrabber:
+    """Zero-lag background frame grabber for IP Cameras (HTTP MJPEG / RTSP)."""
+
+    def __init__(self, url, target_w=0, target_h=0):
+        self.url = url
+        self.target_w = target_w
+        self.target_h = target_h
+        self._lock = threading.Lock()
+        self._frame = None
+        self._stopped = False
+        self._mode = None
+        self.cap = None
+        os.environ.setdefault('OPENCV_FFMPEG_CAPTURE_OPTIONS', 'rtsp_transport;tcp|fflags;nobuffer|flags;low_delay')
+        self.cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
+        if not self.cap.isOpened():
+            self.cap = cv2.VideoCapture(url)
+        if self.cap.isOpened():
+            self._mode = 'cv2'
+            self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            ret, frame = self.cap.read()
+            if ret and frame is not None:
+                self._frame = self._resize_if_needed(frame)
+            self._thread = threading.Thread(target=self._loop, daemon=True)
+            self._thread.start()
+        elif url.lower().startswith(('http://', 'https://')):
+            # Fallback: pure-Python MJPEG stream reader via requests (works with DroidCam / IP Webcam)
+            try:
+                import requests
+                r = requests.get(url, stream=True, timeout=4)
+                if r.status_code == 200:
+                    self._mode = 'mjpeg'
+                    self._resp = r
+                    self._thread = threading.Thread(target=self._mjpeg_loop, daemon=True)
+                    self._thread.start()
+            except Exception as e:
+                print(f"[!] [IP-CAMERA] HTTP MJPEG fallback error: {e}")
+
+    def _resize_if_needed(self, frame):
+        if self.target_w > 0 and self.target_h > 0:
+            h, w = frame.shape[:2]
+            if w > self.target_w:
+                return cv2.resize(frame, (self.target_w, int(h * (self.target_w / w))))
+        return frame
+
+    def _loop(self):
+        while not self._stopped and self.cap is not None and self.cap.isOpened():
+            ret, frame = self.cap.read()
+            if ret and frame is not None:
+                resized = self._resize_if_needed(frame)
+                with self._lock:
+                    self._frame = resized
+            else:
+                time.sleep(0.02)
+
+    def _mjpeg_loop(self):
+        buf = b''
+        try:
+            for chunk in self._resp.iter_content(chunk_size=32768):
+                if self._stopped:
+                    break
+                buf += chunk
+                # Always grab the latest complete JPEG frame in buffer to avoid micro-stutter
+                last_end = buf.rfind(b'\xff\xd9')
+                if last_end != -1:
+                    last_start = buf.rfind(b'\xff\xd8', 0, last_end)
+                    if last_start != -1:
+                        jpg = buf[last_start:last_end + 2]
+                        buf = buf[last_end + 2:]
+                        arr = np.frombuffer(jpg, dtype=np.uint8)
+                        frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+                        if frame is not None:
+                            resized = self._resize_if_needed(frame)
+                            with self._lock:
+                                self._frame = resized
+        except Exception as e:
+            print(f"[!] [IP-CAMERA] MJPEG stream ended: {e}")
+
+    def isOpened(self):
+        if self._stopped:
+            return False
+        if self._mode == 'cv2':
+            return self.cap is not None and self.cap.isOpened()
+        return self._mode == 'mjpeg'
+
+    def read(self):
+        with self._lock:
+            if self._frame is None:
+                return False, None
+            return True, self._frame.copy()
+
+    def release(self):
+        self._stopped = True
+        if self.cap is not None:
+            try:
+                self.cap.release()
+            except Exception:
+                pass
+            self.cap = None
+        if hasattr(self, '_resp') and self._resp is not None:
+            try:
+                self._resp.close()
+            except Exception:
+                pass
+            self._resp = None
+
+
+def _open_camera_from_settings(cfg):
+    src_type = cfg.get('camera_source_type', 'local')
+    ip_url = (cfg.get('ip_camera_url') or '').strip()
+    cam_w = int(cfg.get('camera_width', 1280))
+    cam_h = int(cfg.get('camera_height', 720))
+
+    if src_type == 'ip' and ip_url:
+        print(f"[+] [IP-CAMERA] Connecting to {ip_url} (Zero-Lag Grabber)...")
+        grabber = _IPCamGrabber(ip_url, target_w=cam_w, target_h=cam_h)
+        if grabber.isOpened():
+            print(f"[+] [IP-CAMERA] Connected successfully!")
+            return grabber
+        print(f"[!] [IP-CAMERA] Failed to connect to {ip_url}, falling back to local/virtual camera.")
+
+    cam_idx = int(cfg.get('camera_index', os.environ.get('PPE_CAMERA_INDEX', 0)))
+    cap = cv2.VideoCapture(cam_idx, cv2.CAP_DSHOW)
+    if not cap.isOpened():
+        cap = cv2.VideoCapture(cam_idx)
+    if cap.isOpened():
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, cam_w)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, cam_h)
+        cap.set(cv2.CAP_PROP_FPS, 60)
+        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        return cap
+    print("[*] [VIRTUAL-CAMERA] Physical camera not found. Using Virtual Camera Mode for testing.")
+    test_img_path = get_current_virtual_test_image_path()
+    if test_img_path and os.path.exists(test_img_path):
+        return cv2.VideoCapture(test_img_path)
+    return cap
+
+
 def init_camera_stream():
-    """Ensure camera is initialized and streaming is active (supports virtual test mode if no physical camera)"""
+    """Ensure camera is initialized and streaming is active (supports IP cam, local cam, or virtual test mode)"""
     global camera, streaming, model
     if model is None:
         load_model()
     with stream_lock:
         if camera is None or not camera.isOpened():
-            cam_idx = int(current_settings.get('camera_index', os.environ.get('PPE_CAMERA_INDEX', 0)))
-            cam_w = int(current_settings.get('camera_width', 1280))
-            cam_h = int(current_settings.get('camera_height', 720))
-            camera = cv2.VideoCapture(cam_idx, cv2.CAP_DSHOW)
-            if not camera.isOpened():
-                camera = cv2.VideoCapture(cam_idx)
-            if camera.isOpened():
-                camera.set(cv2.CAP_PROP_FRAME_WIDTH, cam_w)
-                camera.set(cv2.CAP_PROP_FRAME_HEIGHT, cam_h)
-                camera.set(cv2.CAP_PROP_FPS, 60)
-                camera.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-            else:
-                # Fallback: Virtual Synthetic Camera using test worker image
-                print("[*] [VIRTUAL-CAMERA] Physical camera not found. Using Virtual Camera Mode for testing.")
-                test_img_path = get_current_virtual_test_image_path()
-                if test_img_path and os.path.exists(test_img_path):
-                    camera = cv2.VideoCapture(test_img_path)
+            camera = _open_camera_from_settings(current_settings)
     streaming = True
 
 @app.route('/video_feed')

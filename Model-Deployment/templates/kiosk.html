@@ -722,6 +722,25 @@
     40%, 80% { transform: translateX(8px); }
   }
   .qr-scanner-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  /* Face ID Oval Frame */
+  .qr-scanner-frame.face-mode {
+    width: 240px;
+    height: 300px;
+    border-radius: 50% / 42%;
+    border: 3px solid rgba(56, 189, 248, 0.9);
+    box-shadow: 0 0 30px rgba(56, 189, 248, 0.35), inset 0 0 24px rgba(56, 189, 248, 0.15);
+    animation: facePulse 2.2s ease-in-out infinite;
+  }
+  .qr-scanner-frame.face-mode .qr-scanner-laser {
+    display: none;
+  }
+  @keyframes facePulse {
+    0%, 100% { box-shadow: 0 0 24px rgba(56, 189, 248, 0.3), inset 0 0 18px rgba(56, 189, 248, 0.12); }
+    50% { box-shadow: 0 0 42px rgba(56, 189, 248, 0.6), inset 0 0 30px rgba(56, 189, 248, 0.25); }
+  }
     position: absolute;
     top: calc(100% + 1.25rem);
     background: rgba(13, 17, 23, 0.9);
@@ -741,9 +760,9 @@
 
   /* Scenario Pill in Camera Top-Left (Admin only) */
   .test-scenario-pill {
-    position: absolute;
-    top: 1.5rem;
-    left: 1.5rem;
+    position: fixed;
+    top: 1rem;
+    left: 1rem;
     background: rgba(13, 17, 23, 0.85);
     border: 1px solid var(--border-color);
     border-radius: 20px;
@@ -751,7 +770,7 @@
     display: none;
     align-items: center;
     gap: 0.5rem;
-    z-index: 10;
+    z-index: 50;
   }
   .test-pill-dot {
     width: 6px;
@@ -1111,7 +1130,13 @@
         badgeInput.style.display = 'block';
 
         empBlock.style.display = 'none';
-        vText.innerText = 'สแกนบัตรพนักงาน';
+        vText.innerText = (window._kioskAuthMode === 'face') ? 'สแกนใบหน้า (Face ID)' : 'สแกนบัตรพนักงาน';
+        const _qrF = document.getElementById('qrScannerFrame');
+        if (_qrF) _qrF.classList.toggle('face-mode', window._kioskAuthMode === 'face');
+        const qrLbl = document.getElementById('qrScannerLabel');
+        if (qrLbl && !qrLbl.dataset.locked) {
+          qrLbl.innerText = (window._kioskAuthMode === 'face') ? 'มองกล้องเพื่อสแกนใบหน้า' : 'ถือบัตรให้อยู่ในระยะกล้อง';
+        }
         vText.style.color = '#58a6ff';
         
         applyState('ready');
@@ -1276,7 +1301,13 @@
       if (mode === 'ready') {
         stopInspectionProgress();
         if (vText) {
-          vText.innerText = 'สแกนบัตรพนักงาน';
+          vText.innerText = (window._kioskAuthMode === 'face') ? 'สแกนใบหน้า (Face ID)' : 'สแกนบัตรพนักงาน';
+        const _qrF = document.getElementById('qrScannerFrame');
+        if (_qrF) _qrF.classList.toggle('face-mode', window._kioskAuthMode === 'face');
+        const qrLbl = document.getElementById('qrScannerLabel');
+        if (qrLbl && !qrLbl.dataset.locked) {
+          qrLbl.innerText = (window._kioskAuthMode === 'face') ? 'มองกล้องเพื่อสแกนใบหน้า' : 'ถือบัตรให้อยู่ในระยะกล้อง';
+        }
           vText.style.color = '#58a6ff';
         }
         if (hItem) hItem.dataset.status = 'pending';
@@ -1320,6 +1351,39 @@
         const res = await fetch('/api/kiosk_state');
         if (!res.ok) throw new Error('Network error');
         const s = await res.json();
+        window._kioskAuthMode = s.auth_mode || 'qr';
+        const _feedEl = document.getElementById('feed');
+        const _camMsgEl = document.getElementById('camMsg');
+        if (_feedEl && _camMsgEl && _feedEl.naturalWidth > 0) {
+          _camMsgEl.style.display = 'none';
+        }
+        const _qrF = document.getElementById('qrScannerFrame');
+        if (_qrF && _qrF.style.display !== 'none') {
+          const vText = document.getElementById('verdictText');
+          const isFace = (window._kioskAuthMode === 'face');
+          _qrF.classList.toggle('face-mode', isFace);
+          if (vText && vText.innerText !== (isFace ? 'สแกนใบหน้า (Face ID)' : 'สแกนบัตรพนักงาน')) {
+            vText.innerText = isFace ? 'สแกนใบหน้า (Face ID)' : 'สแกนบัตรพนักงาน';
+          }
+          const qrLbl = document.getElementById('qrScannerLabel');
+          if (s.face_feedback && s.face_feedback.message) {
+            if (_qrF) _qrF.classList.add('scan-error');
+            if (qrLbl) qrLbl.innerText = s.face_feedback.message;
+            if (vText) {
+              vText.innerText = s.face_feedback.message;
+              vText.style.color = '#f85149';
+            }
+          } else {
+            if (_qrF) _qrF.classList.remove('scan-error');
+            if (qrLbl && !qrLbl.dataset.locked) {
+              qrLbl.innerText = isFace ? 'มองกล้องเพื่อสแกนใบหน้า' : 'ถือบัตรให้อยู่ในระยะกล้อง';
+            }
+            if (vText) {
+              vText.innerText = isFace ? 'สแกนใบหน้า (Face ID)' : 'สแกนบัตรพนักงาน';
+              vText.style.color = '#58a6ff';
+            }
+          }
+        }
         
         // Update employee info if present
         if (s.employee && s.employee.code) {
@@ -1390,12 +1454,14 @@
         }
 
         const camMsg = document.getElementById('camMsg');
-        if (camMsg) camMsg.style.display = s.stale ? 'block' : 'none';
+        const _f = document.getElementById('feed');
+        if (camMsg) camMsg.style.display = (s.stale && !(_f && _f.naturalWidth > 0)) ? 'block' : 'none';
         if (s.stale && Date.now() - lastRestart > 8000) {
           lastRestart = Date.now();
           startFeed();
         }
       } catch (e) {
+        console.error('[poll error]', e);
         const camMsg = document.getElementById('camMsg');
         if (camMsg) camMsg.style.display = 'block';
       }
