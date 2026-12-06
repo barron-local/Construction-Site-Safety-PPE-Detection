@@ -1117,6 +1117,9 @@ def generate_frames(clean=False):
                         return True
                     all_detections = [d for d in all_detections if _belongs_to_primary(d)]
                 stabilized_dets, summary = ppe_stabilizer.update(all_detections, frame.shape, current_settings.get('required_ppe'), mode=det_mode)
+                _stab_pboxes = [d['bbox'] for d in stabilized_dets if d.get('class', '').lower() == 'person']
+                if _stab_pboxes:
+                    _apply_missing_ppe_fallbacks(stabilized_dets, _stab_pboxes, img=frame)
                 last_stabilized_dets = stabilized_dets
                 last_summary = summary
             
@@ -1200,7 +1203,11 @@ def generate_frames(clean=False):
             instance_result = instance_detector.process_detection(stabilized_dets, dev_mode, current_settings)
             is_compliant = summary['is_compliant'] if summary['has_person'] else compliance_checker.check_compliance(instance_result, dev_mode)
             
-            annotated_frame = ppe_stabilizer.render(frame, stabilized_dets, summary, show_top_banner=(not clean))
+            _draw_dets = sorted(
+                stabilized_dets,
+                key=lambda d: 0 if 'person' in d.get('class', '').lower() else (1 if 'vest' in d.get('class', '').lower() else 2)
+            )
+            annotated_frame = ppe_stabilizer.render(frame, _draw_dets, summary, show_top_banner=(not clean))
             if logged:
                 is_pass = (logged['result'] == 'pass')
                 save_fail_img = current_settings.get('save_fail_image', True)

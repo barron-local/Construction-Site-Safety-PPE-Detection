@@ -781,9 +781,9 @@ class PPETemporalStabilizer:
         }
 
         for det in detections:
-            # Skip drawing synthetic inferred [Missing] boxes on live video (Clean View)
-            if det.get('is_inferred'):
-                continue
+            # Always draw missing PPE boxes even when inferred/fallback
+            # if det.get('is_inferred'):
+            #     continue
 
             cls_name = det['class']
             conf = det['confidence']
@@ -810,7 +810,7 @@ class PPETemporalStabilizer:
 
                 lbl = f"{display_name} {int(conf * 100)}%"
                 if det.get('is_inferred'):
-                    lbl += " [Missing]"
+                    pass  # lbl += " [Missing]"
                 
                 # Label badge with background
                 (lbl_w, lbl_h), baseline = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, 0.52, 1)
