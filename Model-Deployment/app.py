@@ -201,6 +201,13 @@ def load_model(model_key=None):
 
     current_settings['selected_model'] = model_key
     model_path = selected_info['path']
+    backend = current_settings.get('inference_backend', 'pt')
+    if backend == 'engine':
+        engine_path = os.path.splitext(model_path)[0] + '.engine'
+        if torch.cuda.is_available() and os.path.exists(engine_path):
+            model_path = engine_path
+        else:
+            print(f"[!] [TENSORRT] Fallback to .pt (CUDA={torch.cuda.is_available()}, engine_exists={os.path.exists(engine_path)})")
     
     cap_model_path = os.path.abspath(os.path.join(
         os.path.dirname(__file__),
@@ -216,10 +223,11 @@ def load_model(model_key=None):
 
     if os.path.exists(model_path):
         model = YOLO(model_path)
-        try:
-            model.to(device_id)
-        except Exception as e:
-            print(f"Warning: could not move model to {device_id}: {e}")
+        if not model_path.endswith('.engine'):
+            try:
+                model.to(device_id)
+            except Exception as e:
+                print(f"Warning: could not move model to {device_id}: {e}")
     else:
         raise FileNotFoundError(f"[-] Critical: PPE model not found at {model_path}")
 
@@ -2127,10 +2135,12 @@ def update_settings():
         new_settings = merged_settings
         instance_detector.update_settings(new_settings)
         
-        # Check if model selection changed
+        # Check if model selection or inference backend changed
         new_model = new_settings.get('selected_model', old_model)
-        if new_model != old_model:
-            print(f"[+] [HOT-SWAP] User requested model switch: {old_model} -> {new_model}")
+        new_backend = new_settings.get('inference_backend', 'pt')
+        old_backend = current_settings.get('inference_backend', 'pt') if 'old_backend' not in locals() else old_backend
+        if new_model != old_model or new_backend != old_backend:
+            print(f"[+] [HOT-SWAP] Model/Backend switch: {old_model}({old_backend}) -> {new_model}({new_backend})")
             load_model(new_model)
 
         # Check if camera parameters changed

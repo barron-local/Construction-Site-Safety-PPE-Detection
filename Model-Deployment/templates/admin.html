@@ -455,6 +455,15 @@
           </div>
 
           <div class="form-group">
+            <label for="inferenceBackendSelect">โหมดเอนจินรันโมเดล (Inference Backend):</label>
+            <select id="inferenceBackendSelect">
+              <option value="pt">PyTorch (.pt) — ใช้ได้ทุกเครื่อง (CPU / GPU)</option>
+              <option value="engine">TensorRT (.engine FP16) — เฉพาะ NVIDIA GPU (Fallback เป็น .pt อัตโนมัติ)</option>
+            </select>
+            <div class="form-hint">หากเลือก TensorRT (.engine) บนเครื่องที่ไม่มี NVIDIA GPU หรือยังไม่ได้ Export ไฟล์ <code>.engine</code> ระบบจะสลับกลับไปใช้ <code>.pt</code> ให้อัตโนมัติ</div>
+          </div>
+
+          <div class="form-group">
             <label for="authModeSelect">โหมดยืนยันตัวตนก่อนตรวจ (Kiosk Authentication Mode):</label>
             <select id="authModeSelect" onchange="switchAuthModeQuick(this.value)" style="border: 2px solid var(--green); font-weight: 600;">
               <option value="qr">สแกน QR Code บัตรพนักงาน (Scan QR Code)</option>
@@ -1284,6 +1293,7 @@ async function switchCameraQuick(idx) {
     ...currentConfig,
     selected_model: $('modelSelect') ? $('modelSelect').value : 'yolo11x_sota',
     helmet_detection_mode: $('helmetDetectionModeSelect') ? $('helmetDetectionModeSelect').value : 'normal',
+    inference_backend: $('inferenceBackendSelect') ? $('inferenceBackendSelect').value : 'pt',
     camera_index: camIdx,
     camera_width: w,
     camera_height: h
@@ -1319,6 +1329,7 @@ async function switchResolutionQuick(resVal) {
     ...currentConfig,
     selected_model: $('modelSelect') ? $('modelSelect').value : 'yolo11x_sota',
     helmet_detection_mode: $('helmetDetectionModeSelect') ? $('helmetDetectionModeSelect').value : 'normal',
+    inference_backend: $('inferenceBackendSelect') ? $('inferenceBackendSelect').value : 'pt',
     camera_index: camIdx,
     camera_width: w,
     camera_height: h
@@ -1602,6 +1613,9 @@ async function loadSettings() {
     if ($('helmetDetectionModeSelect')) {
       $('helmetDetectionModeSelect').value = currentConfig.helmet_detection_mode || 'normal';
     }
+    if ($('inferenceBackendSelect')) {
+      $('inferenceBackendSelect').value = currentConfig.inference_backend || 'pt';
+    }
 
     // Select resolution
     const w = currentConfig.camera_width || 1280;
@@ -1674,6 +1688,7 @@ async function saveCameraSettings(e) {
     ...currentConfig,
     selected_model: $('modelSelect') ? $('modelSelect').value : 'yolo11x_sota',
     helmet_detection_mode: $('helmetDetectionModeSelect') ? $('helmetDetectionModeSelect').value : 'normal',
+    inference_backend: $('inferenceBackendSelect') ? $('inferenceBackendSelect').value : 'pt',
     camera_index: camIdx,
     camera_width: w,
     camera_height: h,
