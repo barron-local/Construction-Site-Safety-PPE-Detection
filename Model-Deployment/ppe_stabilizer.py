@@ -134,6 +134,16 @@ class TrackedItem:
         self.last_seen_time = now
         # Time-aware adaptive EMA: if FPS drops (larger dt), increase alpha so bbox catches up without lag
         eff_alpha = min(0.95, 1.0 - (1.0 - alpha) ** max(1.0, dt * 30.0))
+        if self.category == 'head':
+            prev_w = max(1.0, self.bbox[2] - self.bbox[0])
+            prev_h = max(1.0, self.bbox[3] - self.bbox[1])
+            cur_w = max(1.0, bbox[2] - bbox[0])
+            cur_h = max(1.0, bbox[3] - bbox[1])
+            cx = 0.5 * (bbox[0] + bbox[2])
+            cy = 0.5 * (bbox[1] + bbox[3])
+            clamped_w = min(max(cur_w, 0.70 * prev_w), 1.35 * prev_w)
+            clamped_h = min(max(cur_h, 0.70 * prev_h), 1.35 * prev_h)
+            bbox = [cx - 0.5 * clamped_w, cy - 0.5 * clamped_h, cx + 0.5 * clamped_w, cy + 0.5 * clamped_h]
         self.bbox = [
             eff_alpha * cur + (1.0 - eff_alpha) * prev
             for cur, prev in zip(bbox, self.bbox)
@@ -601,6 +611,8 @@ class PPETemporalStabilizer:
                     for item in ppe_tracks
                 )
                 if not has_any_helmet:
+                    head_w = min(0.88 * pw, 0.35 * ph)
+                    p_cx = 0.5 * (px1 + px2)
                     synthetic_violations.append({
                         'id': 9000 + pid * 2 + 1,
                         'class': 'NO-Hardhat',
@@ -608,7 +620,7 @@ class PPETemporalStabilizer:
                         'is_violation': True,
                         'is_inferred': True,
                         'note': f'ไม่พบหมวกนิรภัยบนคนงาน #{pid}',
-                        'bbox': [round(px1 + 0.06 * pw, 1), round(py1, 1), round(px2 - 0.06 * pw, 1), round(py1 + 0.35 * ph, 1)]
+                        'bbox': [round(p_cx - 0.5 * head_w, 1), round(py1, 1), round(p_cx + 0.5 * head_w, 1), round(py1 + 0.35 * ph, 1)]
                     })
 
             if 'mask' in missing and not has_mask and required_ppe.get('mask', False):
