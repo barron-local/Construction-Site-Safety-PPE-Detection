@@ -1289,7 +1289,7 @@
     }
 
     // Apply UI Inspection State (ready, checking, pass, fail)
-    function applyState(mode, customDuration = 4000) {
+    function applyState(mode, customDuration = (window._kioskScanDurationMs || 3000)) {
       const vText = document.getElementById('verdictText');
       const hItem = document.getElementById('itemHelmet');
       const vItem = document.getElementById('itemVest');
@@ -1415,7 +1415,8 @@
           if (uiStep !== 'countdown') {
             uiStep = 'server';
             if (lastServerState !== 'checking') {
-              applyState('checking', 4000);
+              const scanMs = (s.scan_duration ? Number(s.scan_duration) * 1000 : (window._kioskScanDurationMs || 3000));
+              applyState('checking', scanMs);
             }
           }
         } else if (s.state === 'idle') {
