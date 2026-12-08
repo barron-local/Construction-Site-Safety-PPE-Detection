@@ -767,7 +767,7 @@ def _refine_person_ppe_by_crop(img, m_inst, dets, person_boxes, ppe_ids, dev_tar
             if ppe_ids:
                 _kw['classes'] = ppe_ids
             if use_half:
-                _kw['half'] = True
+                _kw['quantize'] = 'fp16'
             c_res = m_inst(crop, **_kw)
         except Exception:
             continue
@@ -824,7 +824,7 @@ def _filter_cheating_ppe(dets, person_boxes, img=None, dev_target='cpu', use_hal
             try:
                 pkw = {'conf': 0.45, 'imgsz': 320 if str(dev_target) == 'cpu' else 480, 'device': dev_target, 'verbose': False}
                 if use_half:
-                    pkw['half'] = True
+                    pkw['quantize'] = 'fp16'
                 pres = pm(img, **pkw)[0]
                 if getattr(pres, 'keypoints', None) is not None and pres.keypoints.data is not None:
                     for kp_tensor in pres.keypoints.data:
@@ -983,14 +983,14 @@ def generate_frames(clean=False):
                 if ppe_ids:
                     _inf_kw['classes'] = ppe_ids
                 if use_half:
-                    _inf_kw['half'] = True
+                    _inf_kw['quantize'] = 'fp16'
                 try:
                     if is_live_cam:
                         results = model.track(frame, tracker='bytetrack.yaml', persist=True, **_inf_kw)
                     else:
                         results = model(frame, **_inf_kw)
                 except Exception:
-                    _inf_kw.pop('half', None)
+                    _inf_kw.pop('quantize', None)
                     results = model(frame, **_inf_kw)
 
                 all_detections = []
@@ -1659,7 +1659,7 @@ def api_test_model_draw():
     if ppe_ids:
         _draw_kw['classes'] = ppe_ids
     if use_half:
-        _draw_kw['half'] = True
+        _draw_kw['quantize'] = 'fp16'
     results = model(img, **_draw_kw)
 
     dets = []
@@ -1693,7 +1693,7 @@ def api_test_model_draw():
                 _pb = YOLO(_pb_path)
                 globals()['_pg_person_model'] = _pb
         if not pboxes and _pb is not None:
-            pb_res = _pb(img, classes=[0], conf=0.45, device=dev_target, verbose=False, **({'half': True} if use_half else {}))
+            pb_res = _pb(img, classes=[0], conf=0.45, device=dev_target, verbose=False, **({'quantize': 'fp16'} if use_half else {}))
             for r in pb_res:
                 for b in r.boxes:
                     px1, py1, px2, py2 = [int(v) for v in b.xyxy[0].cpu().numpy()]
@@ -1782,7 +1782,7 @@ def api_test_model_playground():
             if ppe_ids:
                 _pg_kw['classes'] = ppe_ids
             if use_half:
-                _pg_kw['half'] = True
+                _pg_kw['quantize'] = 'fp16'
             res_list = m_inst(img, **_pg_kw)
             dets, pboxes = [], []
             for res in res_list:
@@ -1813,7 +1813,7 @@ def api_test_model_playground():
                         _pb = YOLO(_pb_path)
                         globals()['_pg_person_model'] = _pb
                 if not pboxes and _pb is not None:
-                    pb_res = _pb(img, classes=[0], conf=0.45, device=dev_target, verbose=False, **({'half': True} if use_half else {}))
+                    pb_res = _pb(img, classes=[0], conf=0.45, device=dev_target, verbose=False, **({'quantize': 'fp16'} if use_half else {}))
                     for r in pb_res:
                         for b in r.boxes:
                             px1, py1, px2, py2 = [int(v) for v in b.xyxy[0].cpu().numpy()]
