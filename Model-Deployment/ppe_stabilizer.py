@@ -10,6 +10,7 @@ Solves:
 """
 
 from collections import deque, Counter
+import time
 import cv2
 import numpy as np
 
@@ -71,6 +72,13 @@ def box_intersection_ratio(inner_box, outer_box):
     inner_area = max(1.0, (inner_box[2] - inner_box[0]) * (inner_box[3] - inner_box[1]))
     return inter / inner_area
 
+
+def is_center_in_box(inner_box, outer_box):
+    """Strict ROI check: center of inner_box must lie inside outer_box."""
+    cx = 0.5 * (inner_box[0] + inner_box[2])
+    cy = 0.5 * (inner_box[1] + inner_box[3])
+    return (outer_box[0] <= cx <= outer_box[2]) and (outer_box[1] <= cy <= outer_box[3])
+
 def suppress_duplicates(detections, iou_thresh=0.20, io_min_thresh=0.48):
     """
     Non-Maximum Suppression (NMS) pass to ensure that no two bounding boxes
@@ -115,16 +123,22 @@ class TrackedItem:
         self.hits = 1
         self.hit_streak = 1
         self.missing_frames = 0
+        self.first_seen_time = time.time()
+        self.last_seen_time = self.first_seen_time
         self.history_conf = deque([conf], maxlen=10)
         self.class_history = deque([(class_name, conf)], maxlen=6)
 
     def update(self, bbox, conf, new_class=None, alpha=0.72, is_cap=False):
-        # Exponential moving average for smooth bounding box movement without jitter
+        now = time.time()
+        dt = max(1e-3, now - self.last_seen_time)
+        self.last_seen_time = now
+        # Time-aware adaptive EMA: if FPS drops (larger dt), increase alpha so bbox catches up without lag
+        eff_alpha = min(0.95, 1.0 - (1.0 - alpha) ** max(1.0, dt * 30.0))
         self.bbox = [
-            alpha * cur + (1.0 - alpha) * prev
+            eff_alpha * cur + (1.0 - eff_alpha) * prev
             for cur, prev in zip(bbox, self.bbox)
         ]
-        self.conf = alpha * conf + (1.0 - alpha) * self.conf
+        self.conf = eff_alpha * conf + (1.0 - eff_alpha) * self.conf
         self.hits += 1
         self.hit_streak += 1
         self.missing_frames = 0
@@ -225,9 +239,9 @@ class PersonComplianceTracker:
             h_ratio = sum(self.helmet_history) / max(1, len(self.helmet_history))
             no_h_direct_ratio = sum(self.no_helmet_direct) / max(1, len(self.no_helmet_direct))
             
-            # Requires at least 5 consecutive missing frames and sustained low presence (< 25%),
-            # OR strong direct detection of NO-Hardhat from the model (ratio >= 65%)
-            if (self.consecutive_missing_helmet >= 5 and h_ratio < 0.25) or no_h_direct_ratio >= 0.65:
+            # Requires at least 8 consecutive missing frames and sustained low presence (< 25%),
+            # OR strong direct detection of NO-Hardhat from the model (ratio >= 75%)
+            if (self.consecutive_missing_helmet >= 8 and h_ratio < 0.25) or no_h_direct_ratio >= 0.75:
                 missing.append('helmet')
 
         # Vest check: requires sustained absence AND consecutive missing frames
@@ -235,13 +249,13 @@ class PersonComplianceTracker:
             v_ratio = sum(self.vest_history) / max(1, len(self.vest_history))
             no_v_direct_ratio = sum(self.no_vest_direct) / max(1, len(self.no_vest_direct))
             
-            if (self.consecutive_missing_vest >= 5 and v_ratio < 0.25) or no_v_direct_ratio >= 0.65:
+            if (self.consecutive_missing_vest >= 8 and v_ratio < 0.25) or no_v_direct_ratio >= 0.75:
                 missing.append('vest')
 
         # Mask check
         if required_ppe.get('mask', False):
             m_ratio = sum(self.mask_history) / max(1, len(self.mask_history))
-            if self.consecutive_missing_mask >= 5 and m_ratio < 0.25:
+            if self.consecutive_missing_mask >= 8 and m_ratio < 0.25:
                 missing.append('mask')
 
         self.missing_ppe = missing
@@ -255,9 +269,10 @@ class PPETemporalStabilizer:
     Maintains persistent object identities, smooths bounding boxes, and prevents
     both rapid oscillating false-alarms AND multiple duplicate bounding boxes on the same object.
     """
-    def __init__(self, iou_match_thresh=0.35, max_grace_frames=5, alpha=0.72, min_person_height_ratio=0.18):
+    def __init__(self, iou_match_thresh=0.35, max_grace_frames=5, alpha=0.72, min_person_height_ratio=0.18, max_grace_seconds=0.8):
         self.iou_match_thresh = iou_match_thresh
         self.max_grace_frames = max_grace_frames
+        self.max_grace_seconds = max_grace_seconds
         self.alpha = alpha
         self.min_person_height_ratio = min_person_height_ratio
         self.tracks = {}  # track_id -> TrackedItem
@@ -444,12 +459,14 @@ class PPETemporalStabilizer:
         # 2.5 Deduplicate existing tracks
         self._deduplicate_tracks()
 
-        # 3. Handle unmatched tracks (grace period for temporary dropouts)
+        # 3. Handle unmatched tracks (time-based grace period for temporary dropouts)
+        now = time.time()
         dead_tracks = []
         for tid, track in list(self.tracks.items()):
             if tid not in matched_tracks:
                 track.mark_missed()
-                if track.missing_frames > self.max_grace_frames or (track.hits < 2 and track.missing_frames > 3):
+                elapsed = now - track.last_seen_time
+                if elapsed > self.max_grace_seconds or (track.hits < 2 and elapsed > 0.35):
                     dead_tracks.append(tid)
 
         for tid in dead_tracks:
@@ -534,19 +551,19 @@ class PPETemporalStabilizer:
                 if not (px1 - 0.10 * pw <= ix_center <= px2 + 0.10 * pw):
                     continue
 
-                if icat == 'head':
+                if icat == 'head' and is_center_in_box(item.bbox, head_box):
                     if not is_neg and (box_intersection_ratio(item.bbox, head_box) > 0.20 or calculate_iou(item.bbox, head_box) > 0.20):
                         has_helmet = True
                     elif is_neg and (box_intersection_ratio(item.bbox, head_box) > 0.20 or calculate_iou(item.bbox, head_box) > 0.20):
                         direct_no_helmet = True
 
-                if icat == 'torso':
+                if icat == 'torso' and is_center_in_box(item.bbox, torso_box):
                     if not is_neg and (box_intersection_ratio(item.bbox, torso_box) > 0.18 or calculate_iou(item.bbox, torso_box) > 0.18):
                         has_vest = True
                     elif is_neg and (box_intersection_ratio(item.bbox, torso_box) > 0.18 or calculate_iou(item.bbox, torso_box) > 0.18):
                         direct_no_vest = True
 
-                if icat == 'face':
+                if icat == 'face' and is_center_in_box(item.bbox, head_box):
                     if not is_neg and (box_intersection_ratio(item.bbox, head_box) > 0.20 or calculate_iou(item.bbox, head_box) > 0.20):
                         has_mask = True
 
@@ -781,9 +798,9 @@ class PPETemporalStabilizer:
         }
 
         for det in detections:
-            # Skip drawing synthetic inferred [Missing] boxes on live video (Clean View)
-            if det.get('is_inferred'):
-                continue
+            # Always draw missing PPE boxes even when inferred/fallback
+            # if det.get('is_inferred'):
+            #     continue
 
             cls_name = det['class']
             conf = det['confidence']
@@ -810,7 +827,7 @@ class PPETemporalStabilizer:
 
                 lbl = f"{display_name} {int(conf * 100)}%"
                 if det.get('is_inferred'):
-                    lbl += " [Missing]"
+                    pass  # lbl += " [Missing]"
                 
                 # Label badge with background
                 (lbl_w, lbl_h), baseline = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, 0.52, 1)

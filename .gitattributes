@@ -1,0 +1,2 @@
+*.ipynb linguist-vendored
+Model-Deployment/templates/*.html linguist-vendored
