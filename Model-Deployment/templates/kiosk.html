@@ -1233,7 +1233,7 @@
       if (!overlay || !cdNum || !circle) return;
 
       overlay.style.display = 'flex';
-      const totalSeconds = 5;
+      const totalSeconds = Math.max(1, Number(window._kioskCountdownSeconds || 5));
       countdownVal = totalSeconds;
       cdNum.innerText = countdownVal;
 
@@ -1262,6 +1262,18 @@
         }
       }, 1000);
     }
+
+    // Sync Kiosk timing settings from /api/settings
+    (async function syncKioskTimings() {
+      try {
+        const res = await fetch('/api/settings');
+        if (res.ok) {
+          const cfg = await res.json();
+          window._kioskScanDurationMs = Math.max(1, Number(cfg.kiosk_check_seconds ?? 3)) * 1000;
+          window._kioskCountdownSeconds = Math.max(1, Number(cfg.kiosk_countdown_seconds ?? 5));
+        }
+      } catch (e) {}
+    })();
 
     // Hardware Inspection Progress Bar
     function startInspectionProgress(durationMs = 4000) {

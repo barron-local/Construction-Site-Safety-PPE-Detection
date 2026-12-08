@@ -545,6 +545,12 @@
           </div>
 
           <div class="form-group">
+            <label for="kioskCountdownSeconds">เวลานับถอยหลังหลังยืนยันตัวตน (วินาที):</label>
+            <input type="number" id="kioskCountdownSeconds" min="1" max="15" step="1" value="5" style="max-width: 140px;">
+            <div class="form-hint">ระยะเวลานับถอยหลังเตรียมตัวหลังจากสแกนบัตร/ใบหน้าเสร็จ ก่อนเริ่มตรวจ PPE (ค่าเริ่มต้น 5 วินาที)</div>
+          </div>
+
+          <div class="form-group">
             <label style="cursor: pointer; display: flex; align-items: center; gap: .5rem; font-weight: 600;">
               <input type="checkbox" id="saveFailImage" onchange="switchSaveFailImageQuick()" checked>
               บันทึกภาพถ่ายเมื่อผลตรวจไม่ผ่าน (Save Snapshot on FAIL)
@@ -1642,6 +1648,9 @@ async function loadSettings() {
     if ($('kioskCheckSeconds')) {
       $('kioskCheckSeconds').value = currentConfig.kiosk_check_seconds ?? 3;
     }
+    if ($('kioskCountdownSeconds')) {
+      $('kioskCountdownSeconds').value = currentConfig.kiosk_countdown_seconds ?? 5;
+    }
 
     // Virtual Test Scenarios toggle
     if ($('showTestScenarios')) {
@@ -1706,6 +1715,7 @@ async function saveCameraSettings(e) {
     device: $('renderDeviceSelect').value,
     kiosk_pass_history_mode: $('passHistoryModeSelect') ? $('passHistoryModeSelect').value : 'latest',
     kiosk_check_seconds: $('kioskCheckSeconds') ? Math.max(1, Math.min(15, Number($('kioskCheckSeconds').value || 3))) : 3,
+    kiosk_countdown_seconds: $('kioskCountdownSeconds') ? Math.max(1, Math.min(15, Number($('kioskCountdownSeconds').value || 5))) : 5,
     save_fail_image: $('saveFailImage') ? $('saveFailImage').checked : true,
     show_test_scenarios: $('showTestScenarios') ? $('showTestScenarios').checked : false,
     ok_gesture_enabled: $('okGestureEnabled') ? $('okGestureEnabled').checked : true,
