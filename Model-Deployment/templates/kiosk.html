@@ -1372,6 +1372,13 @@
           document.body.appendChild(_spBanner);
         }
         _spBanner.style.display = s.spoof_detected ? 'block' : 'none';
+        if (s.spoof_detected && !window._spoofResetDone) {
+          window._spoofResetDone = true;
+          if (typeof goToStep === 'function') goToStep('ready');
+          setTimeout(() => { location.reload(); }, 1200);
+        } else if (!s.spoof_detected) {
+          window._spoofResetDone = false;
+        }
         window._kioskAuthMode = s.auth_mode || 'qr';
         const _feedEl = document.getElementById('feed');
         const _camMsgEl = document.getElementById('camMsg');
