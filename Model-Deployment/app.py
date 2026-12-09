@@ -64,6 +64,7 @@ DEFAULT_SETTINGS = {
     'selected_model': 'yolov8s_master',  # 'yolov8s_master' (โมเดลเดิมเสถียร), 'yolo11m_custom_sota', 'yolo11x_sota'
     'helmet_detection_mode': 'normal',  # 'normal' (แบบปกติเหมือนเดิม) or 'color_assist' (ใช้สีช่วยตัดสินใจหมวกนิรภัย)
     'kiosk_pass_history_mode': 'latest',  # 'latest' or 'all'
+    'anti_spoof_enabled': True,
     'save_fail_image': True,  # บันทึกภาพถ่ายลงฐานข้อมูลเมื่อผลตรวจไม่ผ่าน (True/False)
     'show_test_scenarios': False,  # ควบคุมการแสดงผลแถบเลือกภาพทดสอบจำลองบนหน้า /kiosk
     'ok_gesture_enabled': True,  # เปิด/ปิดการทำท่า OK หน้ากล้องเพื่อกดเริ่มตรวจบนหน้า /kiosk
@@ -1051,7 +1052,7 @@ def generate_frames(clean=False):
                         person_boxes.append(pb_int)
 
                 # Anti-spoofing: detect mobile phone / tablet (COCO class 67=cell phone)
-                if person_detector is not None:
+                if current_settings.get('anti_spoof_enabled', True) and person_detector is not None:
                     try:
                         _ph_imgsz = 416 if is_cpu_mode else 480
                         _ph_res = person_detector(frame, classes=[67], conf=0.30, imgsz=_ph_imgsz, device=dev_target, verbose=False)
@@ -1121,26 +1122,31 @@ def generate_frames(clean=False):
                                 cv2.putText(frame, "PHONE DETECTED", (_fx1, max(25, _fy1 - 10)),
                                             cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 0, 255), 2)
 
-                        if _blocked_set or (_phone_boxes and kiosk.get_state().get('phase', 'idle') != 'idle'):
+                        if _phone_boxes:
                             globals()['_last_spoof_detected_ts'] = time.time()
+                        if _blocked_set or (_phone_boxes and kiosk.get_state().get('phase', 'idle') != 'idle'):
+                            print(f"[DEBUG-SPOOF] Phone spoof triggered! phase={kiosk.get_state().get('phase')} blocked={len(_blocked_set)} phones={len(_phone_boxes)}")
                             _now_ph = time.time()
                             if kiosk.get_state().get('phase', 'idle') != 'idle' and _now_ph - locals().get('_last_phone_line_alert', 0) >= 15.0:
                                 _last_phone_line_alert = _now_ph
                                 _ok_ph, _jpg_ph = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
                                 if _ok_ph:
                                     _ph_bytes = _jpg_ph.tobytes()
+                                    _emp = recorder.current()
+                                    _emp_label = f"{_emp.get('name', '')} ({_emp.get('code', '')})".strip() if _emp and (_emp.get('name') or _emp.get('code')) else None
                                     line_notifier.notify_spoof_alert(
-                                        reason='ตรวจพบการส่องหน้าจอมือถือ/แท็บเล็ต',
-                                        jpg_bytes=_ph_bytes
+                                        reason='ตรวจพบการส่องหน้าจอมือถือ/แท็บเล็ตระหว่างสแกน',
+                                        jpg_bytes=_ph_bytes,
+                                        worker_name=_emp_label
                                     )
 
                 # MiniFASNetV2 Liveness check for close-up screen/photo spoofs
-                if person_boxes:
+                if current_settings.get('anti_spoof_enabled', True) and person_boxes:
                     try:
                         import anti_spoof
                         _spoof_boxes = []
                         for _pb in person_boxes:
-                            _is_real, _real_prob = anti_spoof.check_liveness(frame, _pb, threshold=0.45)
+                            _is_real, _real_prob = anti_spoof.check_liveness(frame, _pb, threshold=0.25)
                             if not _is_real:
                                 _spoof_boxes.append((_pb, _real_prob))
                         if _spoof_boxes:
@@ -1168,9 +1174,12 @@ def generate_frames(clean=False):
                                 _ok_sp, _jpg_sp = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
                                 if _ok_sp:
                                     _sp_bytes = _jpg_sp.tobytes()
+                                    _emp = recorder.current()
+                                    _emp_label = f"{_emp.get('name', '')} ({_emp.get('code', '')})".strip() if _emp and (_emp.get('name') or _emp.get('code')) else None
                                     line_notifier.notify_spoof_alert(
                                         reason='ตรวจพบภาพจากหน้าจอ/รูปถ่าย (MiniFASNet)',
-                                        jpg_bytes=_sp_bytes
+                                        jpg_bytes=_sp_bytes,
+                                        worker_name=_emp_label
                                     )
                     except Exception:
                         pass
@@ -1281,7 +1290,10 @@ def generate_frames(clean=False):
                     else:
                         d['facing_camera'] = False
 
+            if person_boxes:
+                globals()['_last_person_seen_ts'] = time.time()
             if (time.time() - globals().get('_last_spoof_detected_ts', 0.0)) < 1.5 and kiosk.get_state().get('phase', 'idle') != 'idle':
+                print(f"[DEBUG-SPOOF] Cancelling kiosk scan! old_phase={kiosk.get_state().get('phase')}")
                 kiosk.reset()
                 recorder.reset()
                 kiosk_state = kiosk.get_state()
@@ -1500,6 +1512,7 @@ def kiosk_state_api():
     state['hardware'] = hardware.status()
     state['employee'] = recorder.current()
     state['spoof_detected'] = (time.time() - globals().get('_last_spoof_detected_ts', 0.0)) < 3.0
+    state['has_person'] = (time.time() - globals().get('_last_person_seen_ts', 0.0)) < 1.5
     pass_mode = current_settings.get('kiosk_pass_history_mode', 'latest')
     state['pass_history_mode'] = pass_mode
     state['show_test_scenarios'] = current_settings.get('show_test_scenarios', False)
@@ -2142,6 +2155,7 @@ def api_kiosk_reset():
     recorder.clear()
     kiosk.reset()
     kiosk.disable_qr()
+    globals()['_last_spoof_detected_ts'] = 0.0
     return jsonify({'status': 'success'})
 
 @app.route('/api/kiosk_trigger', methods=['POST'])

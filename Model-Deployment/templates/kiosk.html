@@ -1367,17 +1367,38 @@
         if (!_spBanner) {
           _spBanner = document.createElement('div');
           _spBanner.id = 'spoofAlertBanner';
-          _spBanner.style.cssText = 'display:none;position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:9999;background:#d32f2f;color:#fff;padding:10px 22px;border-radius:10px;font-weight:700;font-size:1.05rem;box-shadow:0 4px 16px rgba(0,0,0,.35);';
-          _spBanner.textContent = 'ตรวจพบหน้าจอมือถือ/แท็บเล็ต กรุณาใช้ตัวจริงสแกน';
+          _spBanner.style.cssText = 'display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);align-items:center;justify-content:center;font-family:inherit;';
+          _spBanner.innerHTML = '<div style="background:#18181b;border:1px solid #27272a;border-radius:12px;padding:24px 28px;max-width:380px;width:90%;text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.45);color:#fafafa;"><div style="font-size:1.1rem;font-weight:700;color:#f87171;margin-bottom:6px;">ยกเลิกการตรวจ</div><div style="color:#d4d4d8;font-size:.92rem;line-height:1.5;margin-bottom:14px;">ตรวจพบหน้าจอมือถือหรือรูปถ่าย กรุณาใช้ตัวจริงในการสแกน</div><div id="spoofCountdown" style="color:#71717a;font-size:.82rem;">กลับหน้าหลักใน 3 วินาที...</div></div>';
           document.body.appendChild(_spBanner);
         }
-        _spBanner.style.display = s.spoof_detected ? 'block' : 'none';
         if (s.spoof_detected && !window._spoofResetDone) {
           window._spoofResetDone = true;
+          _spBanner.style.display = 'flex';
           if (typeof goToStep === 'function') goToStep('ready');
-          setTimeout(() => { location.reload(); }, 1200);
-        } else if (!s.spoof_detected) {
-          window._spoofResetDone = false;
+          let _sec = 3;
+          const _cd = document.getElementById('spoofCountdown');
+          const _iv = setInterval(() => {
+            _sec--;
+            if (_cd && _sec > 0) _cd.textContent = `กลับหน้าหลักใน ${_sec} วินาที...`;
+            if (_sec <= 0) {
+              clearInterval(_iv);
+              _spBanner.style.display = 'none';
+              if (_cd) _cd.textContent = 'กลับหน้าหลักใน 3 วินาที...';
+              if (typeof goToStep === 'function') goToStep('ready');
+              fetch('/api/kiosk_reset', { method: 'POST' })
+                .catch(() => {})
+                .finally(() => { setTimeout(() => { window._spoofResetDone = false; }, 500); });
+            }
+          }, 1000);
+        }
+        if (typeof uiStep !== 'undefined' && uiStep === 'badge' && s.phase && s.phase !== 'idle') {
+          if (typeof goToStep === 'function') goToStep('scanning');
+        }
+        if (typeof uiStep !== 'undefined' && uiStep !== 'ready' && s.employee && s.employee.code && s.phase === 'idle' && s.has_person && !window._retriggeringScan) {
+          window._retriggeringScan = true;
+          fetch('/api/kiosk_trigger', { method: 'POST' })
+            .catch(() => {})
+            .finally(() => { setTimeout(() => { window._retriggeringScan = false; }, 1500); });
         }
         window._kioskAuthMode = s.auth_mode || 'qr';
         const _feedEl = document.getElementById('feed');

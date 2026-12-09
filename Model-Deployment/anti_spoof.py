@@ -63,7 +63,7 @@ def _crop_2_7x(img_bgr, bbox, out_w=80, out_h=80):
     return cv2.resize(crop, (out_w, out_h))
 
 
-def check_liveness(frame_bgr, person_bbox, threshold=0.35):
+def check_liveness(frame_bgr, person_bbox, threshold=0.25):
     """
     Check if a detected person's face region is a real live person or a screen/photo spoof.
     Returns (is_real: bool, real_prob: float).

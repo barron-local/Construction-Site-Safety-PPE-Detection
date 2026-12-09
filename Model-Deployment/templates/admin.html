@@ -611,6 +611,13 @@
             <div class="form-hint">ติ๊กเลือกหรือติ๊กออกแล้วระบบจะอัปเดตเงื่อนไขจุดตรวจทันที</div>
           </div>
 
+          <div class="form-group" style="margin-top: 1rem;">
+            <label style="display:flex; align-items:center; gap:.5rem; cursor:pointer; font-weight:600;">
+              <input type="checkbox" id="antiSpoofEnabled" checked>
+              ป้องกันการส่องหน้าจอมือถือ / รูปถ่าย (ยกเลิกการตรวจเมื่อพบมือถือ)
+            </label>
+          </div>
+
           <div style="margin-top: 1.5rem; display: flex; gap: .75rem;">
             <button type="submit" class="primary">บันทึกการตั้งค่ากล้อง</button>
             <button type="button" onclick="refreshDevices()">สแกนหากล้องใหม่</button>
@@ -1646,6 +1653,9 @@ async function loadSettings() {
     if ($('passHistoryModeSelect') && currentConfig.kiosk_pass_history_mode) {
       $('passHistoryModeSelect').value = currentConfig.kiosk_pass_history_mode;
     }
+    if ($('antiSpoofEnabled')) {
+      $('antiSpoofEnabled').checked = currentConfig.anti_spoof_enabled !== false;
+    }
 
     // Kiosk check seconds
     if ($('kioskCheckSeconds')) {
@@ -1717,6 +1727,7 @@ async function saveCameraSettings(e) {
     camera_height: h,
     device: $('renderDeviceSelect').value,
     kiosk_pass_history_mode: $('passHistoryModeSelect') ? $('passHistoryModeSelect').value : 'latest',
+    anti_spoof_enabled: $('antiSpoofEnabled') ? $('antiSpoofEnabled').checked : true,
     kiosk_check_seconds: $('kioskCheckSeconds') ? Math.max(1, Math.min(15, Number($('kioskCheckSeconds').value || 3))) : 3,
     kiosk_countdown_seconds: $('kioskCountdownSeconds') ? Math.max(1, Math.min(15, Number($('kioskCountdownSeconds').value || 5))) : 5,
     save_fail_image: $('saveFailImage') ? $('saveFailImage').checked : true,

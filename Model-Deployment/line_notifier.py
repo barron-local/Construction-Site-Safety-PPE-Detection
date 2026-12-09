@@ -460,8 +460,8 @@ class LineNotifier:
 
         return self.send_push_message([flex_msg])
 
-    def notify_spoof_alert(self, reason="ตรวจพบการส่องหน้าจอมือถือ/แท็บเล็ต", jpg_bytes=None):
-        """ส่งแจ้งเตือนเฉพาะกรณีตรวจพบการส่องหน้าจอ/รูปถ่ายแบบ Flex Message (ไม่มีช่องชื่อ-นามสกุลและหมวก/เสื้อ)"""
+    def notify_spoof_alert(self, reason="ตรวจพบการส่องหน้าจอมือถือ/แท็บเล็ต", jpg_bytes=None, worker_name=None):
+        """ส่งแจ้งเตือนเฉพาะกรณีตรวจพบการส่องหน้าจอ/รูปถ่ายแบบ Flex Message (ไม่มีช่องหมวก/เสื้อ)"""
         cfg = self._get_config()
         if not cfg.get('enabled'):
             return
@@ -489,7 +489,7 @@ class LineNotifier:
                             },
                             {
                                 "type": "text",
-                                "text": "แจ้งเตือนความปลอดภัย",
+                                "text": "ยกเลิกการตรวจ PPE",
                                 "weight": "bold",
                                 "size": "lg",
                                 "color": "#D32F2F",
@@ -503,13 +503,22 @@ class LineNotifier:
                                 "type": "box",
                                 "layout": "vertical",
                                 "spacing": "sm",
-                                "contents": [
+                                "contents": ([
+                                    {
+                                        "type": "box",
+                                        "layout": "baseline",
+                                        "contents": [
+                                            {"type": "text", "text": "พนักงาน", "color": "#888888", "size": "sm", "flex": 2},
+                                            {"type": "text", "text": worker_name, "color": "#222222", "size": "sm", "weight": "bold", "flex": 5, "wrap": True}
+                                        ]
+                                    }
+                                ] if worker_name else []) + [
                                     {
                                         "type": "box",
                                         "layout": "baseline",
                                         "contents": [
                                             {"type": "text", "text": "สาเหตุ", "color": "#888888", "size": "sm", "flex": 2},
-                                            {"type": "text", "text": reason, "color": "#222222", "size": "sm", "weight": "bold", "flex": 5, "wrap": True}
+                                            {"type": "text", "text": reason, "color": "#D32F2F", "size": "sm", "weight": "bold", "flex": 5, "wrap": True}
                                         ]
                                     },
                                     {
