@@ -1054,7 +1054,7 @@ def generate_frames(clean=False):
                 if person_detector is not None:
                     try:
                         _ph_imgsz = 416 if is_cpu_mode else 480
-                        _ph_res = person_detector(frame, classes=[67], conf=0.25, imgsz=_ph_imgsz, device=dev_target, verbose=False)
+                        _ph_res = person_detector(frame, classes=[67], conf=0.30, imgsz=_ph_imgsz, device=dev_target, verbose=False)
                         _raw_phones = []
                         for _b in _ph_res[0].boxes:
                             _xy = [float(v) for v in _b.xyxy[0].cpu().numpy()]
@@ -1121,7 +1121,7 @@ def generate_frames(clean=False):
                                 cv2.putText(frame, "PHONE DETECTED", (_fx1, max(25, _fy1 - 10)),
                                             cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 0, 255), 2)
 
-                        if _blocked_set:
+                        if _blocked_set or (_phone_boxes and kiosk.get_state().get('phase', 'idle') != 'idle'):
                             globals()['_last_spoof_detected_ts'] = time.time()
                             _now_ph = time.time()
                             if kiosk.get_state().get('phase', 'idle') != 'idle' and _now_ph - locals().get('_last_phone_line_alert', 0) >= 15.0:
@@ -1281,7 +1281,12 @@ def generate_frames(clean=False):
                     else:
                         d['facing_camera'] = False
 
-            kiosk_state = kiosk.update(stabilized_dets, frame.shape, current_settings, is_valid_employee=is_valid_emp)
+            if (time.time() - globals().get('_last_spoof_detected_ts', 0.0)) < 1.5 and kiosk.get_state().get('phase', 'idle') != 'idle':
+                kiosk.reset()
+                recorder.reset()
+                kiosk_state = kiosk.get_state()
+            else:
+                kiosk_state = kiosk.update(stabilized_dets, frame.shape, current_settings, is_valid_employee=is_valid_emp)
             # ระบุตัวตนเฉพาะเมื่ออยู่ในขั้นตอน 'ระบุตัวตน' (kiosk.is_qr_enabled())
             auth_mode = current_settings.get('auth_mode', 'qr')
             if kiosk.is_qr_enabled() and auth_mode == 'face' and (frame_count % 5 == 0):
