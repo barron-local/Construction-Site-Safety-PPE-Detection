@@ -44,26 +44,29 @@
     z-index: 100;
   }
   .tab-bar {
-    max-width: 1100px;
+    max-width: 1280px;
     margin: 0 auto;
-    padding: 0 2rem;
+    padding: 0 1.25rem;
     display: flex;
-    gap: .5rem;
+    gap: .25rem;
+    overflow-x: auto;
   }
   .tab-btn {
     background: none;
     border: none;
     border-bottom: 3px solid transparent;
-    padding: 1rem 1.25rem;
+    padding: .9rem .85rem;
     font: inherit;
-    font-size: 1rem;
+    font-size: .92rem;
     font-weight: 600;
     color: var(--muted);
     cursor: pointer;
     transition: all .2s;
     display: inline-flex;
     align-items: center;
-    gap: .5rem;
+    gap: .35rem;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .tab-btn:hover { color: var(--ink); background: rgba(0,0,0,0.02); }
   .tab-btn.active {

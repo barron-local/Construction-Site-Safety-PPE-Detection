@@ -611,7 +611,8 @@ class PPETemporalStabilizer:
                     for item in ppe_tracks
                 )
                 if not has_any_helmet:
-                    head_w = min(0.88 * pw, 0.35 * ph)
+                    head_w = min(0.55 * pw, 0.24 * ph)
+                    head_h = min(0.24 * ph, head_w * 1.15)
                     p_cx = 0.5 * (px1 + px2)
                     synthetic_violations.append({
                         'id': 9000 + pid * 2 + 1,
@@ -620,7 +621,7 @@ class PPETemporalStabilizer:
                         'is_violation': True,
                         'is_inferred': True,
                         'note': f'ไม่พบหมวกนิรภัยบนคนงาน #{pid}',
-                        'bbox': [round(p_cx - 0.5 * head_w, 1), round(py1, 1), round(p_cx + 0.5 * head_w, 1), round(py1 + 0.35 * ph, 1)]
+                        'bbox': [round(p_cx - 0.5 * head_w, 1), round(py1, 1), round(p_cx + 0.5 * head_w, 1), round(py1 + head_h, 1)]
                     })
 
             if 'mask' in missing and not has_mask and required_ppe.get('mask', False):
