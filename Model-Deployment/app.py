@@ -1081,7 +1081,7 @@ def generate_frames(clean=False):
                                     _smooth_phone_boxes.append(_n)
                         else:
                             _phone_miss_count = locals().get('_phone_miss_count', 0) + 1
-                            if _phone_miss_count > 10:
+                            if _phone_miss_count > 2:
                                 _smooth_phone_boxes = []
                             else:
                                 _smooth_phone_boxes = _prev_phones
@@ -1124,7 +1124,7 @@ def generate_frames(clean=False):
                         if _blocked_set:
                             globals()['_last_spoof_detected_ts'] = time.time()
                             _now_ph = time.time()
-                            if _now_ph - locals().get('_last_phone_line_alert', 0) >= 15.0:
+                            if kiosk.get_state().get('phase', 'idle') != 'idle' and _now_ph - locals().get('_last_phone_line_alert', 0) >= 15.0:
                                 _last_phone_line_alert = _now_ph
                                 _ok_ph, _jpg_ph = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
                                 if _ok_ph:
@@ -1163,7 +1163,7 @@ def generate_frames(clean=False):
                                 cv2.putText(frame, f"SPOOF BLOCKED ({int((1-_rp)*100)}%)", (_sx1, max(25, _sy1 - 10)),
                                             cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
                             _now_sp = time.time()
-                            if _now_sp - locals().get('_last_phone_line_alert', 0) >= 15.0:
+                            if kiosk.get_state().get('phase', 'idle') != 'idle' and _now_sp - locals().get('_last_phone_line_alert', 0) >= 15.0:
                                 _last_phone_line_alert = _now_sp
                                 _ok_sp, _jpg_sp = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
                                 if _ok_sp:
@@ -1780,6 +1780,16 @@ def api_test_model_draw():
 
     if model is None:
         load_model()
+        def _preload_face_models():
+            try:
+                import face_id
+                face_id.get_face_app()
+                import anti_spoof
+                anti_spoof._get_session()
+                print("[+] [PRELOAD] Face ID & Anti-Spoof models ready.")
+            except Exception as _pe:
+                print(f"[Preload] Warning: {_pe}")
+        threading.Thread(target=_preload_face_models, daemon=True).start()
 
     dev_target = get_inference_device()[0]
     use_half = (str(dev_target) != 'cpu')
@@ -2551,6 +2561,16 @@ def init_camera_stream():
     global camera, streaming, model
     if model is None:
         load_model()
+        def _preload_face_models():
+            try:
+                import face_id
+                face_id.get_face_app()
+                import anti_spoof
+                anti_spoof._get_session()
+                print("[+] [PRELOAD] Face ID & Anti-Spoof models ready.")
+            except Exception as _pe:
+                print(f"[Preload] Warning: {_pe}")
+        threading.Thread(target=_preload_face_models, daemon=True).start()
     with stream_lock:
         if camera is None or not camera.isOpened():
             camera = _open_camera_from_settings(current_settings)
@@ -2813,6 +2833,16 @@ def api_slideshow_detect(dataset_type, filename):
     try:
         if model is None:
             load_model()
+        def _preload_face_models():
+            try:
+                import face_id
+                face_id.get_face_app()
+                import anti_spoof
+                anti_spoof._get_session()
+                print("[+] [PRELOAD] Face ID & Anti-Spoof models ready.")
+            except Exception as _pe:
+                print(f"[Preload] Warning: {_pe}")
+        threading.Thread(target=_preload_face_models, daemon=True).start()
 
         base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
         img_path = os.path.join(base_dir, 'Model-Training', 'Dataset', dataset_type, 'images', filename)
@@ -2863,6 +2893,16 @@ def api_slideshow_upload():
 
         if model is None:
             load_model()
+        def _preload_face_models():
+            try:
+                import face_id
+                face_id.get_face_app()
+                import anti_spoof
+                anti_spoof._get_session()
+                print("[+] [PRELOAD] Face ID & Anti-Spoof models ready.")
+            except Exception as _pe:
+                print(f"[Preload] Warning: {_pe}")
+        threading.Thread(target=_preload_face_models, daemon=True).start()
 
         status, inference_ms, detections, b64_str, raw_b64_str = _run_slideshow_image_detection(img)
 
@@ -3005,6 +3045,16 @@ if __name__ == '__main__':
         start_caddy_proxy()
         db.init_db()
         load_model()
+        def _preload_face_models():
+            try:
+                import face_id
+                face_id.get_face_app()
+                import anti_spoof
+                anti_spoof._get_session()
+                print("[+] [PRELOAD] Face ID & Anti-Spoof models ready.")
+            except Exception as _pe:
+                print(f"[Preload] Warning: {_pe}")
+        threading.Thread(target=_preload_face_models, daemon=True).start()
         instance_detector.update_settings(current_settings)
         socketio.run(app, debug=False, use_reloader=False, host='localhost', port=3333, allow_unsafe_werkzeug=True)
     except Exception as e:
