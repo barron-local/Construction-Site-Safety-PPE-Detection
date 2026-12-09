@@ -459,3 +459,88 @@ class LineNotifier:
         }
 
         return self.send_push_message([flex_msg])
+
+    def notify_spoof_alert(self, reason="ตรวจพบการส่องหน้าจอมือถือ/แท็บเล็ต", jpg_bytes=None):
+        """ส่งแจ้งเตือนเฉพาะกรณีตรวจพบการส่องหน้าจอ/รูปถ่ายแบบ Flex Message (ไม่มีช่องชื่อ-นามสกุลและหมวก/เสื้อ)"""
+        cfg = self._get_config()
+        if not cfg.get('enabled'):
+            return
+
+        def _worker():
+            try:
+                now_str = time.strftime('%Y-%m-%d %H:%M:%S')
+                img_url = self.upload_image_to_public_cdn(jpg_bytes) if jpg_bytes else None
+
+                bubble = {
+                    "type": "bubble",
+                    "size": "mega",
+                    "body": {
+                        "type": "box",
+                        "layout": "vertical",
+                        "paddingAll": "20px",
+                        "spacing": "md",
+                        "contents": [
+                            {
+                                "type": "text",
+                                "text": "PPE Detection System",
+                                "weight": "bold",
+                                "size": "xs",
+                                "color": "#888888"
+                            },
+                            {
+                                "type": "text",
+                                "text": "แจ้งเตือนความปลอดภัย",
+                                "weight": "bold",
+                                "size": "lg",
+                                "color": "#D32F2F",
+                                "wrap": True
+                            },
+                            {
+                                "type": "separator",
+                                "color": "#EEEEEE"
+                            },
+                            {
+                                "type": "box",
+                                "layout": "vertical",
+                                "spacing": "sm",
+                                "contents": [
+                                    {
+                                        "type": "box",
+                                        "layout": "baseline",
+                                        "contents": [
+                                            {"type": "text", "text": "สาเหตุ", "color": "#888888", "size": "sm", "flex": 2},
+                                            {"type": "text", "text": reason, "color": "#222222", "size": "sm", "weight": "bold", "flex": 5, "wrap": True}
+                                        ]
+                                    },
+                                    {
+                                        "type": "box",
+                                        "layout": "baseline",
+                                        "contents": [
+                                            {"type": "text", "text": "เวลา", "color": "#888888", "size": "sm", "flex": 2},
+                                            {"type": "text", "text": now_str, "color": "#444444", "size": "sm", "flex": 5}
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+                if img_url:
+                    bubble["hero"] = {
+                        "type": "image",
+                        "url": img_url,
+                        "size": "full",
+                        "aspectRatio": "16:9",
+                        "aspectMode": "cover"
+                    }
+
+                flex_msg = {
+                    "type": "flex",
+                    "altText": f"แจ้งเตือนความปลอดภัย: {reason}",
+                    "contents": bubble
+                }
+                self.send_push_message([flex_msg])
+            except Exception as e:
+                print(f"[LineNotifier] notify_spoof_alert error: {e}")
+
+        threading.Thread(target=_worker, daemon=True).start()

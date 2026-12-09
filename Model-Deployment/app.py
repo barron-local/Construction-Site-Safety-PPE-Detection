@@ -1050,82 +1050,139 @@ def generate_frames(clean=False):
                         all_detections.append(p_entry)
                         person_boxes.append(pb_int)
 
-                # Anti-spoofing: filter out detections that are inside a mobile phone screen (COCO class 67)
-                if person_detector is not None:
+                # Anti-spoofing: detect smartphone / tablet / ipad using YOLO-World
+                if '_phone_world_model' not in globals():
                     try:
-                        _ph_res = person_detector(frame, classes=[67, 62, 63], conf=0.45, imgsz=384 if is_cpu_mode else 480, device=dev_target, verbose=False)
+                        from ultralytics import YOLOWorld
+                        _pw_m = YOLOWorld('yolov8s-worldv2.pt')
+                        _pw_m.set_classes(['smartphone', 'mobile phone', 'tablet', 'ipad'])
+                        globals()['_phone_world_model'] = _pw_m
+                    except Exception:
+                        globals()['_phone_world_model'] = None
+                _pw_model = globals().get('_phone_world_model')
+                if _pw_model is not None or person_detector is not None:
+                    try:
+                        if _pw_model is not None:
+                            _ph_res = _pw_model(frame, conf=0.30, imgsz=384 if is_cpu_mode else 480, device=dev_target, verbose=False)
+                        else:
+                            _ph_res = person_detector(frame, classes=[67, 62, 63], conf=0.35, imgsz=384 if is_cpu_mode else 480, device=dev_target, verbose=False)
                         _raw_phones = []
                         for _b in _ph_res[0].boxes:
-                            _cls = int(_b.cls[0])
-                            _cf = float(_b.conf[0])
                             _xy = [float(v) for v in _b.xyxy[0].cpu().numpy()]
                             _bw, _bh = _xy[2] - _xy[0], _xy[3] - _xy[1]
-                            if _bw >= 40 and _bh >= 50 and (_cls == 67 or _cf >= 0.55):
+                            if _bw >= 40 and _bh >= 50:
                                 _raw_phones.append(_xy)
                         _prev_phones = locals().get('_smooth_phone_boxes', [])
-                        _smooth_phone_boxes = []
-                        for _n in _raw_phones:
-                            _ncx, _ncy = 0.5 * (_n[0] + _n[2]), 0.5 * (_n[1] + _n[3])
-                            _best_p = None
-                            _best_dist = 1e9
-                            for _p in _prev_phones:
-                                _pcx, _pcy = 0.5 * (_p[0] + _p[2]), 0.5 * (_p[1] + _p[3])
-                                _dist = abs(_ncx - _pcx) + abs(_ncy - _pcy)
-                                if _dist < _best_dist:
-                                    _best_dist = _dist
-                                    _best_p = _p
-                            if _best_p is not None and _best_dist < 120:
-                                _smooth_phone_boxes.append([0.45 * _n[i] + 0.55 * _best_p[i] for i in range(4)])
+                        if _raw_phones:
+                            _phone_miss_count = 0
+                            _smooth_phone_boxes = []
+                            for _n in _raw_phones:
+                                _ncx, _ncy = 0.5 * (_n[0] + _n[2]), 0.5 * (_n[1] + _n[3])
+                                _best_p = None
+                                _best_dist = 1e9
+                                for _p in _prev_phones:
+                                    _pcx, _pcy = 0.5 * (_p[0] + _p[2]), 0.5 * (_p[1] + _p[3])
+                                    _dist = abs(_ncx - _pcx) + abs(_ncy - _pcy)
+                                    if _dist < _best_dist:
+                                        _best_dist = _dist
+                                        _best_p = _p
+                                if _best_p is not None and _best_dist < 120:
+                                    _smooth_phone_boxes.append([0.45 * _n[i] + 0.55 * _best_p[i] for i in range(4)])
+                                else:
+                                    _smooth_phone_boxes.append(_n)
+                        else:
+                            _phone_miss_count = locals().get('_phone_miss_count', 0) + 1
+                            if _phone_miss_count > 10:
+                                _smooth_phone_boxes = []
                             else:
-                                _smooth_phone_boxes.append(_n)
+                                _smooth_phone_boxes = _prev_phones
                     except Exception:
                         _smooth_phone_boxes = []
                     _phone_boxes = [[int(v) for v in b] for b in locals().get('_smooth_phone_boxes', [])]
-                    if _phone_boxes and all_detections:
-                        _kept = []
-                        _blocked_boxes = []
-                        for _d in all_detections:
-                            _bx1, _by1, _bx2, _by2 = _d['bbox']
-                            _cx, _cy = 0.5 * (_bx1 + _bx2), 0.5 * (_by1 + _by2)
-                            _d_area = max(1, (_bx2 - _bx1) * (_by2 - _by1))
-                            _in_phone = False
-                            for _fx1, _fy1, _fx2, _fy2 in _phone_boxes:
-                                _fw, _fh = max(1, _fx2 - _fx1), max(1, _fy2 - _fy1)
-                                _f_area = _fw * _fh
-                                if (_fx1 - 0.05 * _fw <= _cx <= _fx2 + 0.05 * _fw and
-                                    _fy1 - 0.05 * _fh <= _cy <= _fy2 + 0.05 * _fh and
-                                    _d_area <= _f_area * 1.15):
-                                    _in_phone = True
-                                    _blocked_boxes.append((_fx1, _fy1, _fx2, _fy2))
-                                    break
-                            if not _in_phone:
-                                _kept.append(_d)
-                        if _blocked_boxes:
-                            for _fx1, _fy1, _fx2, _fy2 in set(_blocked_boxes):
+                    if _phone_boxes:
+                        _blocked_set = set()
+                        if all_detections:
+                            _kept = []
+                            for _d in all_detections:
+                                _bx1, _by1, _bx2, _by2 = _d['bbox']
+                                _cx, _cy = 0.5 * (_bx1 + _bx2), 0.5 * (_by1 + _by2)
+                                _d_area = max(1, (_bx2 - _bx1) * (_by2 - _by1))
+                                _in_phone = False
+                                for _fx1, _fy1, _fx2, _fy2 in _phone_boxes:
+                                    _fw, _fh = max(1, _fx2 - _fx1), max(1, _fy2 - _fy1)
+                                    _f_area = _fw * _fh
+                                    if (_fx1 - 0.05 * _fw <= _cx <= _fx2 + 0.05 * _fw and
+                                        _fy1 - 0.05 * _fh <= _cy <= _fy2 + 0.05 * _fh and
+                                        _d_area <= _f_area * 1.15):
+                                        _in_phone = True
+                                        _blocked_set.add((_fx1, _fy1, _fx2, _fy2))
+                                        break
+                                if not _in_phone:
+                                    _kept.append(_d)
+                            all_detections[:] = _kept
+                            person_boxes[:] = [_d['bbox'] for _d in all_detections if _d.get('class') == 'Person']
+
+                        for _fx1, _fy1, _fx2, _fy2 in _phone_boxes:
+                            if (_fx1, _fy1, _fx2, _fy2) in _blocked_set:
                                 cv2.rectangle(frame, (_fx1, _fy1), (_fx2, _fy2), (0, 0, 255), 3)
                                 cv2.putText(frame, "PHONE BLOCKED", (_fx1, max(25, _fy1 - 10)),
                                             cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
+                            else:
+                                cv2.rectangle(frame, (_fx1, _fy1), (_fx2, _fy2), (0, 0, 255), 2)
+                                cv2.putText(frame, "PHONE DETECTED", (_fx1, max(25, _fy1 - 10)),
+                                            cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 0, 255), 2)
+
+                        if _blocked_set:
                             _now_ph = time.time()
                             if _now_ph - locals().get('_last_phone_line_alert', 0) >= 15.0:
                                 _last_phone_line_alert = _now_ph
                                 _ok_ph, _jpg_ph = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
                                 if _ok_ph:
                                     _ph_bytes = _jpg_ph.tobytes()
-                                    def _send_phone_alert(img_bytes):
-                                        try:
-                                            line_notifier.notify_check_result(
-                                                log_id=0,
-                                                worker_id='SPOOF-ALERT',
-                                                worker_name='⚠️ ตรวจพบการส่องหน้าจอมือถือ/แท็บเล็ต',
-                                                is_pass=False,
-                                                missing_list=['Hardhat', 'Safety Vest'],
-                                                jpg_bytes=img_bytes
-                                            )
-                                        except Exception:
-                                            pass
-                                    threading.Thread(target=_send_phone_alert, args=(_ph_bytes,), daemon=True).start()
-                        all_detections[:] = _kept
-                        person_boxes[:] = [_d['bbox'] for _d in all_detections if _d.get('class') == 'Person']
+                                    line_notifier.notify_spoof_alert(
+                                        reason='ตรวจพบการส่องหน้าจอมือถือ/แท็บเล็ต',
+                                        jpg_bytes=_ph_bytes
+                                    )
+
+                # MiniFASNetV2 Liveness check for close-up screen/photo spoofs
+                if person_boxes:
+                    try:
+                        import anti_spoof
+                        _spoof_boxes = []
+                        for _pb in person_boxes:
+                            _is_real, _real_prob = anti_spoof.check_liveness(frame, _pb, threshold=0.45)
+                            if not _is_real:
+                                _spoof_boxes.append((_pb, _real_prob))
+                        if _spoof_boxes:
+                            _kept_live = []
+                            for _d in all_detections:
+                                _bx1, _by1, _bx2, _by2 = _d['bbox']
+                                _cx, _cy = 0.5 * (_bx1 + _bx2), 0.5 * (_by1 + _by2)
+                                _in_spoof = any(
+                                    _sb[0] <= _cx <= _sb[2] and _sb[1] <= _cy <= _sb[3]
+                                    for _sb, _ in _spoof_boxes
+                                )
+                                if not _in_spoof:
+                                    _kept_live.append(_d)
+                            all_detections[:] = _kept_live
+                            person_boxes[:] = [_d['bbox'] for _d in all_detections if _d.get('class') == 'Person']
+                            for _sb, _rp in _spoof_boxes:
+                                _sx1, _sy1, _sx2, _sy2 = [int(v) for v in _sb]
+                                cv2.rectangle(frame, (_sx1, _sy1), (_sx2, _sy2), (0, 0, 255), 3)
+                                cv2.putText(frame, f"SPOOF BLOCKED ({int((1-_rp)*100)}%)", (_sx1, max(25, _sy1 - 10)),
+                                            cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
+                            _now_sp = time.time()
+                            if _now_sp - locals().get('_last_phone_line_alert', 0) >= 15.0:
+                                _last_phone_line_alert = _now_sp
+                                _ok_sp, _jpg_sp = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
+                                if _ok_sp:
+                                    _sp_bytes = _jpg_sp.tobytes()
+                                    line_notifier.notify_spoof_alert(
+                                        reason='ตรวจพบภาพจากหน้าจอ/รูปถ่าย (MiniFASNet)',
+                                        jpg_bytes=_sp_bytes
+                                    )
+                    except Exception:
+                        pass
 
                 # Two-stage Mini-SAHI Crop-Zoom on Person when head/vest is missing or low-confidence
                 if (not is_cpu_mode) or (frame_count % 6 == 0):
