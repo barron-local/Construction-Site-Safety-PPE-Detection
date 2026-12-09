@@ -1050,27 +1050,16 @@ def generate_frames(clean=False):
                         all_detections.append(p_entry)
                         person_boxes.append(pb_int)
 
-                # Anti-spoofing: detect smartphone / tablet / ipad using YOLO-World
-                if '_phone_world_model' not in globals():
+                # Anti-spoofing: detect mobile phone / tablet (COCO class 67=cell phone)
+                if person_detector is not None:
                     try:
-                        from ultralytics import YOLOWorld
-                        _pw_m = YOLOWorld('yolov8s-worldv2.pt')
-                        _pw_m.set_classes(['smartphone', 'mobile phone', 'tablet', 'ipad'])
-                        globals()['_phone_world_model'] = _pw_m
-                    except Exception:
-                        globals()['_phone_world_model'] = None
-                _pw_model = globals().get('_phone_world_model')
-                if _pw_model is not None or person_detector is not None:
-                    try:
-                        if _pw_model is not None:
-                            _ph_res = _pw_model(frame, conf=0.30, imgsz=384 if is_cpu_mode else 480, device=dev_target, verbose=False)
-                        else:
-                            _ph_res = person_detector(frame, classes=[67, 62, 63], conf=0.35, imgsz=384 if is_cpu_mode else 480, device=dev_target, verbose=False)
+                        _ph_imgsz = 416 if is_cpu_mode else 480
+                        _ph_res = person_detector(frame, classes=[67], conf=0.25, imgsz=_ph_imgsz, device=dev_target, verbose=False)
                         _raw_phones = []
                         for _b in _ph_res[0].boxes:
                             _xy = [float(v) for v in _b.xyxy[0].cpu().numpy()]
                             _bw, _bh = _xy[2] - _xy[0], _xy[3] - _xy[1]
-                            if _bw >= 40 and _bh >= 50:
+                            if _bw >= 24 and _bh >= 30:
                                 _raw_phones.append(_xy)
                         _prev_phones = locals().get('_smooth_phone_boxes', [])
                         if _raw_phones:
@@ -1086,8 +1075,8 @@ def generate_frames(clean=False):
                                     if _dist < _best_dist:
                                         _best_dist = _dist
                                         _best_p = _p
-                                if _best_p is not None and _best_dist < 120:
-                                    _smooth_phone_boxes.append([0.45 * _n[i] + 0.55 * _best_p[i] for i in range(4)])
+                                if _best_p is not None and _best_dist < 220:
+                                    _smooth_phone_boxes.append([0.35 * _n[i] + 0.65 * _best_p[i] for i in range(4)])
                                 else:
                                     _smooth_phone_boxes.append(_n)
                         else:
@@ -1133,6 +1122,7 @@ def generate_frames(clean=False):
                                             cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 0, 255), 2)
 
                         if _blocked_set:
+                            globals()['_last_spoof_detected_ts'] = time.time()
                             _now_ph = time.time()
                             if _now_ph - locals().get('_last_phone_line_alert', 0) >= 15.0:
                                 _last_phone_line_alert = _now_ph
@@ -1154,6 +1144,7 @@ def generate_frames(clean=False):
                             if not _is_real:
                                 _spoof_boxes.append((_pb, _real_prob))
                         if _spoof_boxes:
+                            globals()['_last_spoof_detected_ts'] = time.time()
                             _kept_live = []
                             for _d in all_detections:
                                 _bx1, _by1, _bx2, _by2 = _d['bbox']
@@ -1503,6 +1494,7 @@ def kiosk_state_api():
 
     state['hardware'] = hardware.status()
     state['employee'] = recorder.current()
+    state['spoof_detected'] = (time.time() - globals().get('_last_spoof_detected_ts', 0.0)) < 3.0
     pass_mode = current_settings.get('kiosk_pass_history_mode', 'latest')
     state['pass_history_mode'] = pass_mode
     state['show_test_scenarios'] = current_settings.get('show_test_scenarios', False)

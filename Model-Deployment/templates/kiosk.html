@@ -1363,6 +1363,15 @@
         const res = await fetch('/api/kiosk_state');
         if (!res.ok) throw new Error('Network error');
         const s = await res.json();
+        let _spBanner = document.getElementById('spoofAlertBanner');
+        if (!_spBanner) {
+          _spBanner = document.createElement('div');
+          _spBanner.id = 'spoofAlertBanner';
+          _spBanner.style.cssText = 'display:none;position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:9999;background:#d32f2f;color:#fff;padding:10px 22px;border-radius:10px;font-weight:700;font-size:1.05rem;box-shadow:0 4px 16px rgba(0,0,0,.35);';
+          _spBanner.textContent = 'ตรวจพบหน้าจอมือถือ/แท็บเล็ต กรุณาใช้ตัวจริงสแกน';
+          document.body.appendChild(_spBanner);
+        }
+        _spBanner.style.display = s.spoof_detected ? 'block' : 'none';
         window._kioskAuthMode = s.auth_mode || 'qr';
         const _feedEl = document.getElementById('feed');
         const _camMsgEl = document.getElementById('camMsg');
