@@ -23,6 +23,10 @@ pyserial>=3.5
 # QR Code Badge Generation
 qrcode[pil]>=7.4.2
 
+# Face ID Recognition
+insightface>=0.7.3
+onnxruntime>=1.16.0
+
 # Data Analysis & Metrics
 matplotlib>=3.7.0
 pandas>=2.0.0
