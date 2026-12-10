@@ -181,6 +181,15 @@ let _empHistList = [];
 let _empHistPage = 1;
 const _EMP_HIST_PAGE_SIZE = 10;
 
+function formatThaiDateTime(ts) {
+  if (!ts || ts === '-') return '-';
+  const m = String(ts).match(/^(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{2}:\d{2}:\d{2}))?/);
+  if (!m) return ts;
+  const months = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+  const monthName = months[Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))];
+  return `${parseInt(m[3], 10)} ${monthName} ${m[1]}${m[4] ? ' ' + m[4] : ''}`;
+}
+
 function formatMissingTh(missing) {
   const arr = Array.isArray(missing) ? missing : String(missing || '').split(',');
   const map = { helmet: 'หมวกนิรภัย', hardhat: 'หมวกนิรภัย', vest: 'เสื้อสะท้อนแสง', 'safety vest': 'เสื้อสะท้อนแสง', mask: 'หน้ากาก' };
@@ -207,7 +216,7 @@ function renderEmpHistPage() {
     const ok = String(h.result || '').toLowerCase() === 'pass';
     const b = ok ? '<span class="badge pass">ผ่าน</span>' : '<span class="badge fail">ไม่ผ่าน</span>';
     const miss = formatMissingTh(h.missing);
-    return `<tr><td>${h.time || '-'}</td><td>${b}</td><td>${miss}</td></tr>`;
+    return `<tr><td>${formatThaiDateTime(h.time)}</td><td>${b}</td><td>${miss}</td></tr>`;
   }).join('');
   countEl.textContent = `ทั้งหมด ${_empHistList.length} รายการ`;
   pager.style.display = totalPages > 1 ? 'flex' : 'none';
@@ -234,7 +243,7 @@ function openEmpDetail(code, name, res, missing, time) {
     : (res === 'fail' ? '<span class="badge fail">ตรวจแล้ว</span>' : '<span class="badge warn">ยังไม่ตรวจวันนี้</span>');
   document.getElementById('empModalBody').innerHTML = `
     <div style="display:flex; justify-content:space-between; gap:.5rem;"><span class="muted">สถานะวันนี้</span><span>${stBadge}</span></div>
-    <div style="display:flex; justify-content:space-between; gap:.5rem;"><span class="muted">เวลาตรวจล่าสุด</span><strong>${time || '-'}</strong></div>
+    <div style="display:flex; justify-content:space-between; gap:.5rem;"><span class="muted">เวลาตรวจล่าสุด</span><strong>${formatThaiDateTime(time)}</strong></div>
     <div style="display:flex; justify-content:space-between; gap:.5rem;"><span class="muted">อุปกรณ์ที่ขาด</span><strong>${missing ? formatMissingTh(missing) : 'ไม่มี'}</strong></div>
   `;
   document.getElementById('empModal').style.display = 'flex';
@@ -346,7 +355,7 @@ async function refreshDashboard() {
           const overallOk = res === 'pass' ? true : (res === 'fail' ? false : null);
           return `
         <tr>
-          <td>${row.time || row.timestamp || '-'}</td>
+          <td>${formatThaiDateTime(row.time || row.timestamp)}</td>
           <td>${row.code || row.emp_code || '-'}</td>
           <td>${row.name || row.emp_name || '-'}</td>
           <td>${badgeHtml(helmetOk)}</td>
