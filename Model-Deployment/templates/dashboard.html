@@ -158,9 +158,10 @@ async function refreshDashboard() {
       fetch('/api/settings').then(r => r.json()).catch(() => ({}))
     ]);
 
-    const total = Number(todayRes.total || 0);
-    const pass = Number(todayRes.pass || 0);
-    const fail = Number(todayRes.fail || 0);
+    const c = todayRes.counts || todayRes;
+    const pass = Number(c.pass || 0);
+    const fail = Number(c.fail || 0);
+    const total = Number(c.total || (pass + fail));
     const rate = total > 0 ? Math.round((pass / total) * 100) : 0;
 
     document.getElementById('statTotal').textContent = total;
@@ -195,16 +196,22 @@ async function refreshDashboard() {
     if (!logs.length) {
       tbody.innerHTML = '<tr><td colspan="6" class="muted">ยังไม่มีประวัติการตรวจ</td></tr>';
     } else {
-      tbody.innerHTML = logs.map(row => `
+      tbody.innerHTML = logs.map(row => {
+        const missing = Array.isArray(row.missing) ? row.missing.map(m => String(m).toLowerCase()) : [];
+        const res = String(row.result || '').toLowerCase();
+        const helmetOk = !missing.some(m => m.includes('helmet') || m.includes('hardhat'));
+        const vestOk = !missing.some(m => m.includes('vest'));
+        const overallOk = res === 'pass' ? true : (res === 'fail' ? false : null);
+        return `
         <tr>
-          <td>${row.timestamp || row.created_at || '-'}</td>
-          <td>${row.emp_code || row.employee_code || '-'}</td>
-          <td>${row.emp_name || row.employee_name || '-'}</td>
-          <td>${badgeHtml(row.helmet_ok ?? row.helmet)}</td>
-          <td>${badgeHtml(row.vest_ok ?? row.vest)}</td>
-          <td>${badgeHtml(row.passed ?? row.is_compliant ?? row.status)}</td>
-        </tr>
-      `).join('');
+          <td>${row.time || row.timestamp || '-'}</td>
+          <td>${row.code || row.emp_code || '-'}</td>
+          <td>${row.name || row.emp_name || '-'}</td>
+          <td>${badgeHtml(helmetOk)}</td>
+          <td>${badgeHtml(vestOk)}</td>
+          <td>${badgeHtml(overallOk)}</td>
+        </tr>`;
+      }).join('');
     }
   } catch (err) {
     console.error('Dashboard refresh error:', err);
