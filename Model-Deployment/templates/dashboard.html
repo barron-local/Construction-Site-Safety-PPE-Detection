@@ -114,8 +114,10 @@
   <section class="table-wrap">
     <h2>
       <span>รายการตรวจประจำวัน (<span id="logDayCount">0</span> รายการ)</span>
-      <span style="display:flex; gap:.5rem; align-items:center; font-weight:400;">
-        <input type="date" id="logDatePicker" onchange="refreshDashboard()" style="padding:.25rem .5rem; border:1px solid var(--line); border-radius:6px; font:inherit; font-size:.88rem;">
+      <span style="display:flex; gap:.4rem; align-items:center; font-weight:400;">
+        <button type="button" onclick="shiftLogDate(-1)" title="วันก่อนหน้า" style="padding:.25rem .55rem; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; font-size:.88rem;">&larr;</button>
+        <input type="date" id="logDatePicker" onclick="this.showPicker && this.showPicker()" onchange="refreshDashboard()" style="padding:.25rem .55rem; border:1px solid var(--line); border-radius:6px; font:inherit; font-size:.88rem; cursor:pointer;">
+        <button type="button" onclick="shiftLogDate(1)" title="วันถัดไป" style="padding:.25rem .55rem; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; font-size:.88rem;">&rarr;</button>
         <button type="button" onclick="resetLogDateToday()" style="padding:.25rem .6rem; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; font-size:.84rem;">วันนี้</button>
         <a href="/logs" style="font-size:.9rem; color: var(--blue); text-decoration:none; margin-left:.25rem;">ดูทั้งหมด &rarr;</a>
       </span>
@@ -257,6 +259,15 @@ function getLocalTodayStr() {
 function resetLogDateToday() {
   const el = document.getElementById('logDatePicker');
   if (el) { el.value = getLocalTodayStr(); refreshDashboard(); }
+}
+
+function shiftLogDate(days) {
+  const el = document.getElementById('logDatePicker');
+  if (!el) return;
+  const base = el.value ? new Date(el.value + 'T00:00:00') : new Date();
+  base.setDate(base.getDate() + days);
+  el.value = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
+  refreshDashboard();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
