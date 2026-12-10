@@ -134,24 +134,43 @@
   </section>
 </main>
 
-<div id="empModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:999; align-items:center; justify-content:center;" onclick="if(event.target===this)this.style.display='none'">
-  <div style="background:#fff; border-radius:12px; padding:1.5rem; max-width:460px; width:92%; box-shadow:0 12px 30px rgba(0,0,0,.2);">
-    <h3 id="empModalTitle" style="margin:0 0 .75rem;">รายละเอียดพนักงาน</h3>
-    <div id="empModalBody" style="font-size:.95rem; line-height:1.6;"></div>
-    <div style="margin-top:1rem; text-align:right;">
-      <button type="button" onclick="document.getElementById('empModal').style.display='none'" style="padding:.4rem 1rem; border-radius:8px; border:0; background:var(--ink); color:#fff; cursor:pointer;">ปิด</button>
+<div id="empModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.6); backdrop-filter:blur(3px); z-index:999; align-items:center; justify-content:center;" onclick="if(event.target===this)this.style.display='none'">
+  <div style="background:#fff; border-radius:14px; padding:1.5rem; max-width:540px; width:92%; box-shadow:0 16px 40px rgba(0,0,0,.22);">
+    <div style="display:flex; gap:1.25rem; align-items:flex-start; flex-wrap:wrap;">
+      <div style="flex:0 0 110px; text-align:center;">
+        <img id="empModalPhoto" src="" alt="รูปพนักงาน" style="width:110px; height:130px; object-fit:cover; border-radius:10px; border:1px solid var(--line); background:#f1f5f9;" onerror="this.style.display='none'; document.getElementById('empModalAvatar').style.display='flex';">
+        <div id="empModalAvatar" style="display:none; width:110px; height:130px; border-radius:10px; border:1px solid var(--line); background:#e2e8f0; color:#475569; font-size:2.2rem; font-weight:700; align-items:center; justify-content:center;">?</div>
+      </div>
+      <div style="flex:1; min-width:220px;">
+        <div id="empModalCode" class="muted" style="font-size:.85rem; font-weight:700;">-</div>
+        <h3 id="empModalTitle" style="margin:.15rem 0 .75rem; font-size:1.2rem;">รายละเอียดพนักงาน</h3>
+        <div id="empModalBody" style="display:grid; gap:.45rem; font-size:.93rem;"></div>
+      </div>
+    </div>
+    <div style="margin-top:1.25rem; text-align:right; border-top:1px solid var(--line); padding-top:.85rem;">
+      <button type="button" onclick="document.getElementById('empModal').style.display='none'" style="padding:.45rem 1.2rem; border-radius:8px; border:0; background:var(--ink); color:#fff; cursor:pointer; font-weight:600;">ปิด</button>
     </div>
   </div>
 </div>
 
 <script>
 function openEmpDetail(code, name, res, missing, time) {
-  document.getElementById('empModalTitle').textContent = `${code} — ${name || 'ไม่ระบุชื่อ'}`;
-  const stText = res === 'pass' ? 'ตรวจแล้ว (ผ่าน)' : (res === 'fail' ? 'ตรวจแล้ว (ไม่ผ่าน)' : 'ยังไม่ตรวจวันนี้');
+  const photo = document.getElementById('empModalPhoto');
+  const avatar = document.getElementById('empModalAvatar');
+  photo.style.display = 'block';
+  avatar.style.display = 'none';
+  avatar.textContent = (name || code || '?').trim().charAt(0).toUpperCase();
+  photo.src = `/api/employees/${encodeURIComponent(code)}/photo?t=${Date.now()}`;
+
+  document.getElementById('empModalCode').textContent = `รหัสพนักงาน: ${code || '-'}`;
+  document.getElementById('empModalTitle').textContent = name || 'ไม่ระบุชื่อ';
+  const stBadge = res === 'pass'
+    ? '<span class="badge pass">ตรวจแล้ว (ผ่าน)</span>'
+    : (res === 'fail' ? '<span class="badge fail">ตรวจแล้ว (ไม่ผ่าน)</span>' : '<span class="badge warn">ยังไม่ตรวจวันนี้</span>');
   document.getElementById('empModalBody').innerHTML = `
-    <div><strong>สถานะวันนี้:</strong> ${stText}</div>
-    <div><strong>เวลาตรวจล่าสุด:</strong> ${time || '-'}</div>
-    <div><strong>อุปกรณ์ที่ขาด:</strong> ${missing || 'ไม่มี'}</div>
+    <div style="display:flex; justify-content:space-between; gap:.5rem;"><span class="muted">สถานะวันนี้</span><span>${stBadge}</span></div>
+    <div style="display:flex; justify-content:space-between; gap:.5rem;"><span class="muted">เวลาตรวจล่าสุด</span><strong>${time || '-'}</strong></div>
+    <div style="display:flex; justify-content:space-between; gap:.5rem;"><span class="muted">อุปกรณ์ที่ขาด</span><strong>${missing || 'ไม่มี'}</strong></div>
   `;
   document.getElementById('empModal').style.display = 'flex';
 }
