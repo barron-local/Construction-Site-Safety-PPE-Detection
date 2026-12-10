@@ -181,6 +181,13 @@ let _empHistList = [];
 let _empHistPage = 1;
 const _EMP_HIST_PAGE_SIZE = 10;
 
+function formatMissingTh(missing) {
+  const arr = Array.isArray(missing) ? missing : String(missing || '').split(',');
+  const map = { helmet: 'หมวกนิรภัย', hardhat: 'หมวกนิรภัย', vest: 'เสื้อสะท้อนแสง', 'safety vest': 'เสื้อสะท้อนแสง', mask: 'หน้ากาก' };
+  const out = arr.map(s => s.trim().toLowerCase()).filter(Boolean).map(s => map[s] || s);
+  return out.length ? [...new Set(out)].join(', ') : '-';
+}
+
 function renderEmpHistPage() {
   const histBody = document.getElementById('empModalHistory');
   const pager = document.getElementById('empHistPager');
@@ -199,7 +206,7 @@ function renderEmpHistPage() {
   histBody.innerHTML = slice.map(h => {
     const ok = String(h.result || '').toLowerCase() === 'pass';
     const b = ok ? '<span class="badge pass">ผ่าน</span>' : '<span class="badge fail">ไม่ผ่าน</span>';
-    const miss = Array.isArray(h.missing) && h.missing.length ? h.missing.join(', ') : '-';
+    const miss = formatMissingTh(h.missing);
     return `<tr><td>${h.time || '-'}</td><td>${b}</td><td>${miss}</td></tr>`;
   }).join('');
   countEl.textContent = `ทั้งหมด ${_empHistList.length} รายการ`;
@@ -228,7 +235,7 @@ function openEmpDetail(code, name, res, missing, time) {
   document.getElementById('empModalBody').innerHTML = `
     <div style="display:flex; justify-content:space-between; gap:.5rem;"><span class="muted">สถานะวันนี้</span><span>${stBadge}</span></div>
     <div style="display:flex; justify-content:space-between; gap:.5rem;"><span class="muted">เวลาตรวจล่าสุด</span><strong>${time || '-'}</strong></div>
-    <div style="display:flex; justify-content:space-between; gap:.5rem;"><span class="muted">อุปกรณ์ที่ขาด</span><strong>${missing || 'ไม่มี'}</strong></div>
+    <div style="display:flex; justify-content:space-between; gap:.5rem;"><span class="muted">อุปกรณ์ที่ขาด</span><strong>${missing ? formatMissingTh(missing) : 'ไม่มี'}</strong></div>
   `;
   document.getElementById('empModal').style.display = 'flex';
   const histBody = document.getElementById('empModalHistory');
