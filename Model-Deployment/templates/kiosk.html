@@ -1619,6 +1619,8 @@
           `<option value="${sc.id}" ${sc.id === data.current ? 'selected' : ''}>${sc.title}</option>`
         ).join('');
         select.onchange = async () => {
+          const feed = document.getElementById('feed');
+          if (feed) feed.src = '';
           await fetch('/api/test_scenarios', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
