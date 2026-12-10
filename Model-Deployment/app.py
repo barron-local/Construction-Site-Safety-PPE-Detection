@@ -1061,6 +1061,30 @@ def generate_frames(clean=False):
                         all_detections.append(p_entry)
                         person_boxes.append(pb_int)
 
+                # Hybrid Aux PPE Detector (safesight_19cls) for goggles/gloves/boots when primary model is not safesight_19cls
+                _req_ppe = current_settings.get('required_ppe', {})
+                if current_settings.get('selected_model') != 'safesight_19cls' and any(_req_ppe.get(k) for k in ('goggles', 'gloves', 'boots')):
+                    try:
+                        if '_aux_ppe_model' not in globals() or globals().get('_aux_ppe_model') is None:
+                            _aux_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'production_models', 'yolov8_safesight_19cls_comprehensive.pt')
+                            if os.path.exists(_aux_path):
+                                globals()['_aux_ppe_model'] = YOLO(_aux_path)
+                                globals()['_aux_ppe_model'].to(dev_target)
+                        _aux_m = globals().get('_aux_ppe_model')
+                        if _aux_m is not None:
+                            _aux_res = _aux_m(frame, conf=0.30, imgsz=640, device=dev_target, verbose=False)
+                            for _ab in _aux_res[0].boxes:
+                                _acls = str(_aux_m.names[int(_ab.cls[0])])
+                                _alow = _acls.lower()
+                                if any(k in _alow for k in ('goggle', 'glass', 'glove', 'boot', 'shoe')):
+                                    all_detections.append({
+                                        'class': _acls,
+                                        'confidence': float(_ab.conf[0]),
+                                        'bbox': [int(v) for v in _ab.xyxy[0].tolist()]
+                                    })
+                    except Exception as _ae:
+                        print(f"[!] [AUX-PPE] Error: {_ae}")
+
                 # Anti-spoofing: detect mobile phone / tablet (COCO class 67=cell phone)
                 if current_settings.get('anti_spoof_enabled', True) and person_detector is not None:
                     try:
