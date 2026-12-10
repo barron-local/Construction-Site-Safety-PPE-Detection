@@ -249,17 +249,30 @@ function badgeHtml(ok, labelPass = 'ผ่าน', labelFail = 'ไม่ผ่�
   return `<span class="badge none">-</span>`;
 }
 
+function getLocalTodayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function resetLogDateToday() {
+  const el = document.getElementById('logDatePicker');
+  if (el) { el.value = getLocalTodayStr(); refreshDashboard(); }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const el = document.getElementById('logDatePicker');
+  if (el && !el.value) el.value = getLocalTodayStr();
+});
+
 let _isPolling = false;
 async function refreshDashboard() {
   if (_isPolling) return;
   _isPolling = true;
   try {
-    const [todayRes, logsRes, empRes, kioskRes, cfgRes] = await Promise.all([
+    const [todayRes, logsRes, empRes] = await Promise.all([
       fetch('/api/today').then(r => r.json()).catch(() => ({})),
-      fetch('/api/logs?limit=15').then(r => r.json()).catch(() => []),
-      fetch('/api/employees').then(r => r.json()).catch(() => []),
-      fetch('/api/kiosk_state').then(r => r.json()).catch(() => ({})),
-      fetch('/api/settings').then(r => r.json()).catch(() => ({}))
+      fetch('/api/logs?limit=500').then(r => r.json()).catch(() => []),
+      fetch('/api/employees').then(r => r.json()).catch(() => [])
     ]);
 
     const c = todayRes.counts || todayRes;
