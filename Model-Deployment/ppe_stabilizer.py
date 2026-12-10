@@ -573,6 +573,9 @@ class PPETemporalStabilizer:
             has_vest = False
             direct_no_vest = False
             has_mask = False
+            has_goggles = False
+            has_gloves = False
+            has_boots = False
 
             for item in ppe_tracks:
                 icat = item.category
@@ -598,6 +601,15 @@ class PPETemporalStabilizer:
                 if icat == 'face' and is_center_in_box(item.bbox, head_box):
                     if not is_neg and (box_intersection_ratio(item.bbox, head_box) > 0.20 or calculate_iou(item.bbox, head_box) > 0.20):
                         has_mask = True
+
+                if icat == 'eye' and not is_neg and is_center_in_box(item.bbox, head_box):
+                    has_goggles = True
+
+                if icat == 'hands' and not is_neg:
+                    has_gloves = True
+
+                if icat == 'feet' and not is_neg:
+                    has_boots = True
 
             comp_tracker = self.person_compliance[pid]
             # If torso is not in the frame, do not falsely penalize worker for missing vest
