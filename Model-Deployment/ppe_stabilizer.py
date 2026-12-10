@@ -614,10 +614,29 @@ class PPETemporalStabilizer:
             comp_tracker = self.person_compliance[pid]
             # If torso is not in the frame, do not falsely penalize worker for missing vest
             effective_has_vest = has_vest or (not has_visible_torso)
-            comp_tracker.update(has_helmet, effective_has_vest, has_mask, direct_no_helmet, direct_no_vest)
+            comp_tracker.update(
+                has_helmet, effective_has_vest, has_mask, direct_no_helmet, direct_no_vest,
+                has_goggles=has_goggles, has_gloves=has_gloves, has_boots=has_boots
+            )
             is_comp, missing = comp_tracker.evaluate(required_ppe)
             if not has_visible_torso and 'vest' in missing:
                 missing.remove('vest')
+
+            for key, has_item, cls_lbl, note_lbl, offset, box_coords in [
+                ('goggles', has_goggles, 'NO-Goggles', f'ไม่พบแว่นตานิรภัยบนคนงาน #{pid}', 2, [round(px1 + 0.18 * pw, 1), round(py1 + 0.08 * ph, 1), round(px2 - 0.18 * pw, 1), round(py1 + 0.22 * ph, 1)]),
+                ('gloves', has_gloves, 'NO-Gloves', f'ไม่พบถุงมือบนคนงาน #{pid}', 3, [round(px1, 1), round(py1 + 0.35 * ph, 1), round(px2, 1), round(py1 + 0.62 * ph, 1)]),
+                ('boots', has_boots, 'NO-Boots', f'ไม่พบรองเท้าเซฟตี้บนคนงาน #{pid}', 4, [round(px1 + 0.10 * pw, 1), round(py1 + 0.80 * ph, 1), round(px2 - 0.10 * pw, 1), round(py2, 1)]),
+            ]:
+                if key in missing and not has_item and required_ppe.get(key, False):
+                    synthetic_violations.append({
+                        'id': 9000 + pid * 10 + offset,
+                        'class': cls_lbl,
+                        'confidence': round(p.conf * 0.90, 2),
+                        'is_violation': True,
+                        'is_inferred': True,
+                        'note': note_lbl,
+                        'bbox': box_coords
+                    })
 
             # If sustained missing, synthesize stable violation box ONLY IF torso is visible AND no active item exists
             if 'vest' in missing and not has_vest and has_visible_torso:
