@@ -1,4 +1,6 @@
-from flask import Flask, render_template, Response, jsonify, request, send_file, redirect, make_response
+from flask import Flask, render_template, Response, jsonify, request, send_file, redirect, make_response, session
+import csv
+import io
 from flask_socketio import SocketIO, emit
 import cv2
 import numpy as np
@@ -1607,9 +1609,41 @@ def api_changelog():
     except Exception as e:
         return jsonify({'status': 'error', 'message': str(e), 'commits': []}), 500
 
+@app.route('/login', methods=['GET', 'POST'])
+def login_page():
+    err = ''
+    if request.method == 'POST':
+        pwd = (request.form.get('password') or '').strip()
+        expected = current_settings.get('admin_password') or os.environ.get('ADMIN_PASSWORD', 'admin1234')
+        if pwd == expected:
+            session['admin_logged_in'] = True
+            return redirect(request.args.get('next') or '/admin')
+        err = 'รหัสผ่านไม่ถูกต้อง'
+    return f'''<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>เข้าสู่ระบบผู้ดูแล</title><style>
+body{{margin:0;font-family:"Avenir Next","Sukhumvit Set",system-ui,sans-serif;background:#f4f5f7;display:flex;align-items:center;justify-content:center;min-height:100vh;}}
+.box{{background:#fff;border:1px solid #d9dde2;border-radius:12px;padding:2rem;width:90%;max-width:360px;box-shadow:0 8px 24px rgba(0,0,0,.06);}}
+h2{{margin:0 0 1rem;font-size:1.25rem;color:#16191d;}}
+input{{width:100%;padding:.6rem .75rem;border:1px solid #d9dde2;border-radius:8px;font:inherit;box-sizing:border-box;margin-bottom:.85rem;}}
+button{{width:100%;padding:.65rem;border:0;border-radius:8px;background:#16191d;color:#fff;font:inherit;font-weight:600;cursor:pointer;}}
+.err{{color:#c8102e;font-size:.9rem;margin-bottom:.75rem;}}
+</style></head><body><form class="box" method="post">
+<h2>เข้าสู่ระบบผู้ดูแล (/admin)</h2>
+{f'<div class="err">{err}</div>' if err else ''}
+<input type="password" name="password" placeholder="รหัสผ่านผู้ดูแล (ค่าเริ่มต้น: admin1234)" autofocus required>
+<button type="submit">เข้าสู่ระบบ</button>
+</form></body></html>'''
+
+@app.route('/logout')
+def logout_page():
+    session.pop('admin_logged_in', None)
+    return redirect('/dashboard')
+
 @app.route('/admin')
 def admin_page():
     """Admin dashboard: Camera settings, inspection logs, and employee management"""
+    if not session.get('admin_logged_in'):
+        return redirect('/login?next=/admin')
     return render_template('admin.html')
 
 @app.route('/logs')
@@ -1651,6 +1685,37 @@ def api_logs():
             return jsonify({'status': 'success', 'message': 'ล้างประวัติการตรวจทั้งหมดเรียบร้อยแล้ว'})
     limit = min(request.args.get('limit', 50, type=int), 500)
     return jsonify(checklog.recent_logs(limit))
+
+@app.route('/api/logs/export.csv')
+def api_logs_export_csv():
+    date_filter = (request.args.get('date') or '').strip()
+    rows = checklog.recent_logs(2000)
+    if date_filter:
+        rows = [r for r in rows if str(r.get('time', '')).startswith(date_filter)]
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(['ID', 'วัน / เวลา', 'รหัสพนักงาน', 'ชื่อ', 'ผลรวม', 'อุปกรณ์ที่ขาด'])
+    for r in rows:
+        writer.writerow([
+            r.get('id', ''),
+            r.get('time', ''),
+            r.get('code', ''),
+            r.get('name', ''),
+            'ผ่าน' if str(r.get('result', '')).lower() == 'pass' else 'ไม่ผ่าน',
+            ', '.join(r.get('missing') or [])
+        ])
+    csv_bytes = ('\ufeff' + buf.getvalue()).encode('utf-8')
+    fname = f"ppe_logs_{date_filter or 'all'}.csv"
+    return Response(csv_bytes, mimetype='text/csv; charset=utf-8',
+                    headers={'Content-Disposition': f'attachment; filename="{fname}"'})
+
+@app.route('/api/backup', methods=['POST'])
+def api_backup_db():
+    try:
+        dest = checklog.backup_db()
+        return jsonify({'status': 'success', 'path': os.path.basename(dest)})
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
 
 @app.route('/api/today')
 def api_today():

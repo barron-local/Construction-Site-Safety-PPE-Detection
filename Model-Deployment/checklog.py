@@ -1,4 +1,5 @@
 import re
+import os
 import sqlite3
 import threading
 import time
@@ -32,6 +33,28 @@ def init():
     if cnt and cnt[0][0] == 0:
         _q('INSERT INTO employee_history_logs (emp_code, checked_at, result, missing) '
            'SELECT emp_code, checked_at, result, missing FROM check_logs WHERE emp_code IS NOT NULL ORDER BY id ASC')
+
+
+def backup_db(backup_dir=None, keep_days=7):
+    """สำรองไฟล์ฐานข้อมูล detections.db ด้วย sqlite3 backup API (ปลอดภัยขณะใช้งานจริง)"""
+    if backup_dir is None:
+        backup_dir = os.path.join(os.path.dirname(os.path.abspath(DB)), 'backups')
+    os.makedirs(backup_dir, exist_ok=True)
+    today_str = datetime.now().strftime('%Y-%m-%d')
+    dest_path = os.path.join(backup_dir, f'detections_{today_str}.db')
+    with closing(sqlite3.connect(DB)) as src, closing(sqlite3.connect(dest_path)) as dst:
+        src.backup(dst)
+    # ลบไฟล์สำรองที่เก่ากว่า keep_days วัน
+    cutoff = datetime.now().timestamp() - (keep_days * 86400)
+    for fname in os.listdir(backup_dir):
+        if fname.startswith('detections_') and fname.endswith('.db'):
+            fpath = os.path.join(backup_dir, fname)
+            try:
+                if os.path.getmtime(fpath) < cutoff:
+                    os.remove(fpath)
+            except OSError:
+                pass
+    return dest_path
 
 
 def valid_code(code):

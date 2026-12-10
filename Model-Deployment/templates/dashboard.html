@@ -119,6 +119,7 @@
         <input type="date" id="logDatePicker" onclick="this.showPicker && this.showPicker()" onchange="refreshDashboard()" style="padding:.25rem .55rem; border:1px solid var(--line); border-radius:6px; font:inherit; font-size:.88rem; cursor:pointer;">
         <button type="button" onclick="shiftLogDate(1)" title="วันถัดไป" style="padding:.25rem .55rem; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; font-size:.88rem;">&rarr;</button>
         <button type="button" onclick="resetLogDateToday()" style="padding:.25rem .6rem; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; font-size:.84rem;">วันนี้</button>
+        <button type="button" onclick="exportLogsCsv()" style="padding:.25rem .65rem; border:0; border-radius:6px; background:var(--ink); color:#fff; cursor:pointer; font-size:.84rem; font-weight:600;">Export CSV</button>
       </span>
     </h2>
     <table>
@@ -283,6 +284,12 @@ function getLocalTodayStr() {
 function resetLogDateToday() {
   const el = document.getElementById('logDatePicker');
   if (el) { el.value = getLocalTodayStr(); refreshDashboard(); }
+}
+
+function exportLogsCsv() {
+  const el = document.getElementById('logDatePicker');
+  const d = (el && el.value) ? el.value : '';
+  window.location.href = `/api/logs/export.csv${d ? '?date=' + encodeURIComponent(d) : ''}`;
 }
 
 function shiftLogDate(days) {
