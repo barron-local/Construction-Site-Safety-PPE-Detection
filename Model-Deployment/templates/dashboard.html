@@ -148,12 +148,20 @@
       </div>
     </div>
     <div style="margin-top:1rem; border-top:1px solid var(--line); padding-top:.85rem;">
-      <div style="font-weight:700; font-size:.92rem; margin-bottom:.45rem;">ประวัติการตรวจย้อนหลัง (ล่าสุด 20 รายการ)</div>
-      <div style="max-height:200px; overflow-y:auto; border:1px solid var(--line); border-radius:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:.45rem;">
+        <span style="font-weight:700; font-size:.92rem;">ประวัติการตรวจย้อนหลัง</span>
+        <span id="empHistCount" class="muted" style="font-size:.82rem;"></span>
+      </div>
+      <div style="max-height:220px; overflow-y:auto; border:1px solid var(--line); border-radius:8px;">
         <table style="width:100%; border-collapse:collapse; font-size:.86rem;">
           <thead><tr><th>เวลา</th><th>ผลรวม</th><th>อุปกรณ์ที่ขาด</th></tr></thead>
           <tbody id="empModalHistory"><tr><td colspan="3" class="muted">กำลังโหลดประวัติ...</td></tr></tbody>
         </table>
+      </div>
+      <div id="empHistPager" style="display:none; justify-content:space-between; align-items:center; margin-top:.5rem; font-size:.84rem;">
+        <button type="button" onclick="changeEmpHistPage(-1)" style="padding:.25rem .65rem; border-radius:6px; border:1px solid var(--line); background:#fff; cursor:pointer;">&larr; ก่อนหน้า</button>
+        <span id="empHistPageInfo" class="muted"></span>
+        <button type="button" onclick="changeEmpHistPage(1)" style="padding:.25rem .65rem; border-radius:6px; border:1px solid var(--line); background:#fff; cursor:pointer;">ถัดไป &rarr;</button>
       </div>
     </div>
     <div style="margin-top:1rem; text-align:right;">
@@ -163,6 +171,41 @@
 </div>
 
 <script>
+let _empHistList = [];
+let _empHistPage = 1;
+const _EMP_HIST_PAGE_SIZE = 10;
+
+function renderEmpHistPage() {
+  const histBody = document.getElementById('empModalHistory');
+  const pager = document.getElementById('empHistPager');
+  const pageInfo = document.getElementById('empHistPageInfo');
+  const countEl = document.getElementById('empHistCount');
+  if (!_empHistList.length) {
+    histBody.innerHTML = '<tr><td colspan="3" class="muted">ยังไม่มีประวัติการตรวจย้อนหลัง</td></tr>';
+    pager.style.display = 'none';
+    countEl.textContent = '0 รายการ';
+    return;
+  }
+  const totalPages = Math.max(1, Math.ceil(_empHistList.length / _EMP_HIST_PAGE_SIZE));
+  _empHistPage = Math.max(1, Math.min(totalPages, _empHistPage));
+  const start = (_empHistPage - 1) * _EMP_HIST_PAGE_SIZE;
+  const slice = _empHistList.slice(start, start + _EMP_HIST_PAGE_SIZE);
+  histBody.innerHTML = slice.map(h => {
+    const ok = String(h.result || '').toLowerCase() === 'pass';
+    const b = ok ? '<span class="badge pass">ผ่าน</span>' : '<span class="badge fail">ไม่ผ่าน</span>';
+    const miss = Array.isArray(h.missing) && h.missing.length ? h.missing.join(', ') : '-';
+    return `<tr><td>${h.time || '-'}</td><td>${b}</td><td>${miss}</td></tr>`;
+  }).join('');
+  countEl.textContent = `ทั้งหมด ${_empHistList.length} รายการ`;
+  pager.style.display = totalPages > 1 ? 'flex' : 'none';
+  pageInfo.textContent = `หน้า ${_empHistPage} / ${totalPages}`;
+}
+
+function changeEmpHistPage(delta) {
+  _empHistPage += delta;
+  renderEmpHistPage();
+}
+
 function openEmpDetail(code, name, res, missing, time) {
   const photo = document.getElementById('empModalPhoto');
   const avatar = document.getElementById('empModalAvatar');
@@ -184,20 +227,13 @@ function openEmpDetail(code, name, res, missing, time) {
   document.getElementById('empModal').style.display = 'flex';
   const histBody = document.getElementById('empModalHistory');
   histBody.innerHTML = '<tr><td colspan="3" class="muted">กำลังโหลดประวัติ...</td></tr>';
-  fetch(`/api/employees/${encodeURIComponent(code)}?limit=20`)
+  document.getElementById('empHistPager').style.display = 'none';
+  fetch(`/api/employees/${encodeURIComponent(code)}?limit=500`)
     .then(r => r.json())
     .then(data => {
-      const list = Array.isArray(data.history) ? data.history : (Array.isArray(data.logs) ? data.logs : []);
-      if (!list.length) {
-        histBody.innerHTML = '<tr><td colspan="3" class="muted">ยังไม่มีประวัติการตรวจย้อนหลัง</td></tr>';
-        return;
-      }
-      histBody.innerHTML = list.map(h => {
-        const ok = String(h.result || '').toLowerCase() === 'pass';
-        const b = ok ? '<span class="badge pass">ผ่าน</span>' : '<span class="badge fail">ไม่ผ่าน</span>';
-        const miss = Array.isArray(h.missing) && h.missing.length ? h.missing.join(', ') : '-';
-        return `<tr><td>${h.time || '-'}</td><td>${b}</td><td>${miss}</td></tr>`;
-      }).join('');
+      _empHistList = Array.isArray(data.history) ? data.history : (Array.isArray(data.logs) ? data.logs : []);
+      _empHistPage = 1;
+      renderEmpHistPage();
     })
     .catch(() => {
       histBody.innerHTML = '<tr><td colspan="3" class="muted">โหลดประวัติไม่สำเร็จ</td></tr>';
