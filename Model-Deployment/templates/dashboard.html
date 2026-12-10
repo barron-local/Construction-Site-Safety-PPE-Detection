@@ -309,7 +309,7 @@ async function refreshDashboard() {
     const nextAttHtml = !todayRows.length
       ? '<tr><td colspan="6" class="muted" style="text-align:center;">ยังไม่มีข้อมูลพนักงานในระบบ</td></tr>'
       : todayRows.map(r => {
-          const res = String(r.result || 'none').toLowerCase();
+          const res = String(r.status || r.result || 'none').toLowerCase();
           const stBadge = res === 'pass'
             ? '<span class="badge pass">ตรวจแล้ว (ผ่าน)</span>'
             : (res === 'fail' ? '<span class="badge fail">ตรวจแล้ว (ไม่ผ่าน)</span>' : '<span class="badge warn">ยังไม่ตรวจ</span>');
@@ -329,17 +329,6 @@ async function refreshDashboard() {
 
     const empList = Array.isArray(empRes) ? empRes : (empRes.employees || []);
     document.getElementById('statEmp').textContent = empList.length;
-
-    const kState = kioskRes.state || 'idle';
-    const kBadge = document.getElementById('kioskStateBadge');
-    kBadge.textContent = kState.toUpperCase();
-    kBadge.className = 'badge ' + (kState === 'pass' ? 'pass' : kState === 'fail' ? 'fail' : kState === 'checking' ? 'warn' : 'none');
-
-    document.getElementById('cfgModel').textContent = cfgRes.selected_model || '-';
-    document.getElementById('cfgBackend').textContent = (cfgRes.inference_backend || 'pt') === 'engine' ? 'TensorRT (.engine)' : 'PyTorch (.pt)';
-    const req = cfgRes.required_ppe || {};
-    const ppeList = ['helmet', 'vest', 'mask'].filter(k => req[k]).map(k => ({ helmet: 'หมวก', vest: 'เสื้อกั๊ก', mask: 'หน้ากาก' }[k]));
-    document.getElementById('cfgPPE').textContent = ppeList.length ? ppeList.join(', ') : '-';
 
     const selectedDate = (document.getElementById('logDatePicker') && document.getElementById('logDatePicker').value) || getLocalTodayStr();
     const allLogs = Array.isArray(logsRes) ? logsRes : (logsRes.logs || []);
