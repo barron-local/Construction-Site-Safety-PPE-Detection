@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แดชบอร์ดภาพรวมความปลอดภัย PPE</title>
+<style>
+  :root {
+    --ink: #16191d;
+    --muted: #5b6670;
+    --line: #d9dde2;
+    --bg: #f4f5f7;
+    --green: #0a7b3e;
+    --red: #c8102e;
+    --blue: #1a73e8;
+    --amber: #b45309;
+    --font: "Avenir Next", "Sukhumvit Set", "Thonburi", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--ink); }
+  header {
+    display: flex; flex-wrap: wrap; gap: 1rem; align-items: center;
+    padding: 1.15rem 2rem; background: var(--ink); color: #fff;
+  }
+  header h1 { flex: 1; margin: 0; font-size: 1.35rem; }
+  header nav { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+  header a { color: #fff; text-decoration: none; font-size: .95rem; opacity: .9; }
+  header a:hover { text-decoration: underline; opacity: 1; }
+  main { max-width: 1180px; margin: 0 auto; padding: 1.5rem 2rem 3rem; display: grid; gap: 1.25rem; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+  .grid-2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1rem; }
+  .card, section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.25rem; }
+  .card .label { color: var(--muted); font-size: .9rem; font-weight: 600; margin-bottom: .35rem; }
+  .card b { display: block; font-size: 2.2rem; line-height: 1.1; }
+  .card .sub { color: var(--muted); font-size: .85rem; margin-top: .35rem; }
+  .card.pass b { color: var(--green); }
+  .card.fail b { color: var(--red); }
+  .card.blue b { color: var(--blue); }
+  h2 { margin: 0 0 .75rem; font-size: 1.08rem; display: flex; justify-content: space-between; align-items: center; }
+  .progress-track { width: 100%; height: 14px; background: #e9ecef; border-radius: 999px; overflow: hidden; margin: .5rem 0 .4rem; }
+  .progress-fill { height: 100%; background: var(--green); transition: width .4s ease; }
+  .kv-list { display: grid; gap: .55rem; font-size: .95rem; }
+  .kv-row { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #f0f2f5; padding-bottom: .4rem; }
+  .kv-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .kv-key { color: var(--muted); }
+  .kv-val { font-weight: 600; text-align: right; }
+  section.table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: .55rem .65rem; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); font-size: .93rem; }
+  th { color: var(--muted); font-size: .88rem; font-weight: 600; }
+  .badge { display: inline-block; padding: .12rem .65rem; border-radius: 999px; font-size: .85rem; font-weight: 700; }
+  .badge.pass { background: var(--green); color: #fff; }
+  .badge.fail { background: var(--red); color: #fff; }
+  .badge.warn { background: #fef3c7; color: var(--amber); }
+  .badge.none { border: 1px solid var(--muted); color: var(--muted); }
+  .muted { color: var(--muted); font-size: .88rem; }
+  @media (max-width: 900px) { .cards { grid-template-columns: repeat(2, 1fr); } .grid-2 { grid-template-columns: 1fr; } }
+  @media (max-width: 540px) { .cards { grid-template-columns: 1fr; } main, header { padding-left: 1rem; padding-right: 1rem; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>แดชบอร์ดภาพรวมความปลอดภัย PPE</h1>
+  <nav>
+    <a href="/kiosk">หน้า Kiosk</a>
+    <a href="/logs">บันทึกผลตรวจ</a>
+    <a href="/admin">ตั้งค่าระบบ (/admin)</a>
+    <a href="/review">ตรวจสอบย้อนหลัง</a>
+  </nav>
+</header>
+
+<main>
+  <div class="cards">
+    <div class="card">
+      <div class="label">ตรวจวันนี้ทั้งหมด</div>
+      <b id="statTotal">-</b>
+      <div class="sub" id="lastUpdated">กำลังโหลด...</div>
+    </div>
+    <div class="card pass">
+      <div class="label">ผ่านเกณฑ์ (PASS)</div>
+      <b id="statPass">-</b>
+      <div class="sub" id="statPassRate">อัตราผ่าน: -%</div>
+    </div>
+    <div class="card fail">
+      <div class="label">ไม่ผ่านเกณฑ์ (FAIL)</div>
+      <b id="statFail">-</b>
+      <div class="sub">ต้องสวมหมวก/เสื้อให้ครบ</div>
+    </div>
+    <div class="card blue">
+      <div class="label">พนักงานในระบบ</div>
+      <b id="statEmp">-</b>
+      <div class="sub" id="statFace">Face ID: -</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <section>
+      <h2>
+        <span>อัตราการปฏิบัติตามกฎความปลอดภัยวันนี้</span>
+        <span class="badge pass" id="rateBadge">-%</span>
+      </h2>
+      <div class="progress-track">
+        <div class="progress-fill" id="rateBar" style="width: 0%;"></div>
+      </div>
+      <div class="muted" id="rateDetail">รอข้อมูลจากระบบ...</div>
+    </section>
+
+    <section>
+      <h2>
+        <span>สถานะระบบและ Kiosk</span>
+        <span class="badge none" id="kioskStateBadge">-</span>
+      </h2>
+      <div class="kv-list">
+        <div class="kv-row"><span class="kv-key">โมเดล AI ที่ใช้งาน</span><span class="kv-val" id="cfgModel">-</span></div>
+        <div class="kv-row"><span class="kv-key">เอนจินรันโมเดล</span><span class="kv-val" id="cfgBackend">-</span></div>
+        <div class="kv-row"><span class="kv-key">อุปกรณ์บังคับตรวจ</span><span class="kv-val" id="cfgPPE">-</span></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="table-wrap">
+    <h2>
+      <span>รายการตรวจล่าสุด (15 รายการ)</span>
+      <a href="/logs" style="font-size:.9rem; color: var(--blue); text-decoration:none;">ดูทั้งหมด &rarr;</a>
+    </h2>
+    <table>
+      <thead>
+        <tr>
+          <th>เวลา</th>
+          <th>รหัสพนักงาน</th>
+          <th>ชื่อ</th>
+          <th>หมวกนิรภัย</th>
+          <th>เสื้อสะท้อนแสง</th>
+          <th>ผลรวม</th>
+        </tr>
+      </thead>
+      <tbody id="recentLogsBody">
+        <tr><td colspan="6" class="muted">กำลังโหลดข้อมูล...</td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+function badgeHtml(ok, labelPass = 'ผ่าน', labelFail = 'ไม่ผ่าน') {
+  if (ok === true || ok === 1 || ok === 'PASS') return `<span class="badge pass">${labelPass}</span>`;
+  if (ok === false || ok === 0 || ok === 'FAIL') return `<span class="badge fail">${labelFail}</span>`;
+  return `<span class="badge none">-</span>`;
+}
+
+async function refreshDashboard() {
+  try {
+    const [todayRes, logsRes, empRes, kioskRes, cfgRes] = await Promise.all([
+      fetch('/api/today').then(r => r.json()).catch(() => ({})),
+      fetch('/api/logs?limit=15').then(r => r.json()).catch(() => []),
+      fetch('/api/employees').then(r => r.json()).catch(() => []),
+      fetch('/api/kiosk_state').then(r => r.json()).catch(() => ({})),
+      fetch('/api/settings').then(r => r.json()).catch(() => ({}))
+    ]);
+
+    const total = Number(todayRes.total || 0);
+    const pass = Number(todayRes.pass || 0);
+    const fail = Number(todayRes.fail || 0);
+    const rate = total > 0 ? Math.round((pass / total) * 100) : 0;
+
+    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statPass').textContent = pass;
+    document.getElementById('statFail').textContent = fail;
+    document.getElementById('statPassRate').textContent = `อัตราผ่าน: ${rate}%`;
+    document.getElementById('rateBadge').textContent = `${rate}%`;
+    document.getElementById('rateBar').style.width = `${rate}%`;
+    document.getElementById('rateDetail').textContent = total > 0
+      ? `ผ่าน ${pass} จาก ${total} ครั้ง (ไม่ผ่าน ${fail} ครั้ง)`
+      : 'ยังไม่มีรายการตรวจในวันนี้';
+    document.getElementById('lastUpdated').textContent = `อัปเดตเมื่อ ${new Date().toLocaleTimeString('th-TH')}`;
+
+    const empList = Array.isArray(empRes) ? empRes : (empRes.employees || []);
+    document.getElementById('statEmp').textContent = empList.length;
+    const faceCount = empList.filter(e => e.has_face || e.face_registered).length;
+    document.getElementById('statFace').textContent = `ลงทะเบียนใบหน้าแล้ว: ${faceCount} คน`;
+
+    const kState = kioskRes.state || 'idle';
+    const kBadge = document.getElementById('kioskStateBadge');
+    kBadge.textContent = kState.toUpperCase();
+    kBadge.className = 'badge ' + (kState === 'pass' ? 'pass' : kState === 'fail' ? 'fail' : kState === 'checking' ? 'warn' : 'none');
+
+    document.getElementById('cfgModel').textContent = cfgRes.selected_model || '-';
+    document.getElementById('cfgBackend').textContent = (cfgRes.inference_backend || 'pt') === 'engine' ? 'TensorRT (.engine)' : 'PyTorch (.pt)';
+    const req = cfgRes.required_ppe || {};
+    const ppeList = ['helmet', 'vest', 'mask'].filter(k => req[k]).map(k => ({ helmet: 'หมวก', vest: 'เสื้อกั๊ก', mask: 'หน้ากาก' }[k]));
+    document.getElementById('cfgPPE').textContent = ppeList.length ? ppeList.join(', ') : '-';
+
+    const logs = Array.isArray(logsRes) ? logsRes.slice(0, 15) : (logsRes.logs || []).slice(0, 15);
+    const tbody = document.getElementById('recentLogsBody');
+    if (!logs.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="muted">ยังไม่มีประวัติการตรวจ</td></tr>';
+    } else {
+      tbody.innerHTML = logs.map(row => `
+        <tr>
+          <td>${row.timestamp || row.created_at || '-'}</td>
+          <td>${row.emp_code || row.employee_code || '-'}</td>
+          <td>${row.emp_name || row.employee_name || '-'}</td>
+          <td>${badgeHtml(row.helmet_ok ?? row.helmet)}</td>
+          <td>${badgeHtml(row.vest_ok ?? row.vest)}</td>
+          <td>${badgeHtml(row.passed ?? row.is_compliant ?? row.status)}</td>
+        </tr>
+      `).join('');
+    }
+  } catch (err) {
+    console.error('Dashboard refresh error:', err);
+  }
+}
+
+refreshDashboard();
+setInterval(refreshDashboard, 5000);
+</script>
+</body>
+</html>

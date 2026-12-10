@@ -1616,6 +1616,10 @@ def logs_page():
     """Redirect legacy /logs route to new /admin route"""
     return redirect('/admin')
 
+@app.route('/dashboard')
+def dashboard_page():
+    return render_template('dashboard.html')
+
 @app.route('/api/camera_devices')
 def api_camera_devices():
     """Return available camera choices immediately without blocking probe delays"""
