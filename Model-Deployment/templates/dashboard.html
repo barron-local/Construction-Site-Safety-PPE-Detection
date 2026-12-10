@@ -155,7 +155,7 @@
       <div style="max-height:220px; overflow-y:auto; border:1px solid var(--line); border-radius:8px;">
         <table style="width:100%; border-collapse:collapse; font-size:.86rem;">
           <thead><tr><th>เวลา</th><th>ผลรวม</th><th>อุปกรณ์ที่ขาด</th></tr></thead>
-          <tbody id="empModalHistory"><tr><td colspan="3" class="muted">กำลังโหลดประวัติ...</td></tr></tbody>
+          <tbody id="empModalHistory"><tr><td colspan="3" class="muted" style="text-align:center;">กำลังโหลดประวัติ...</td></tr></tbody>
         </table>
       </div>
       <div id="empHistPager" style="display:none; justify-content:space-between; align-items:center; margin-top:.5rem; font-size:.84rem;">
@@ -181,7 +181,7 @@ function renderEmpHistPage() {
   const pageInfo = document.getElementById('empHistPageInfo');
   const countEl = document.getElementById('empHistCount');
   if (!_empHistList.length) {
-    histBody.innerHTML = '<tr><td colspan="3" class="muted">ยังไม่มีประวัติการตรวจย้อนหลัง</td></tr>';
+    histBody.innerHTML = '<tr><td colspan="3" class="muted" style="text-align:center;">ยังไม่มีประวัติการตรวจย้อนหลัง</td></tr>';
     pager.style.display = 'none';
     countEl.textContent = '0 รายการ';
     return;
