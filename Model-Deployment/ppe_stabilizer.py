@@ -212,37 +212,38 @@ class PersonComplianceTracker:
         self.helmet_history = deque(maxlen=18)
         self.vest_history = deque(maxlen=18)
         self.mask_history = deque(maxlen=18)
+        self.goggles_history = deque(maxlen=18)
+        self.gloves_history = deque(maxlen=18)
+        self.boots_history = deque(maxlen=18)
         self.no_helmet_direct = deque(maxlen=12)
         self.no_vest_direct = deque(maxlen=12)
         self.consecutive_missing_helmet = 0
         self.consecutive_missing_vest = 0
         self.consecutive_missing_mask = 0
+        self.consecutive_missing_goggles = 0
+        self.consecutive_missing_gloves = 0
+        self.consecutive_missing_boots = 0
         self.frames_seen = 0
         self.missing_ppe = []
         self.is_compliant = True
 
-    def update(self, has_helmet, has_vest, has_mask, direct_no_helmet=False, direct_no_vest=False):
+    def update(self, has_helmet, has_vest, has_mask, direct_no_helmet=False, direct_no_vest=False, has_goggles=False, has_gloves=False, has_boots=False):
         self.frames_seen += 1
         self.helmet_history.append(1 if has_helmet else 0)
         self.vest_history.append(1 if has_vest else 0)
         self.mask_history.append(1 if has_mask else 0)
+        self.goggles_history.append(1 if has_goggles else 0)
+        self.gloves_history.append(1 if has_gloves else 0)
+        self.boots_history.append(1 if has_boots else 0)
         self.no_helmet_direct.append(1 if direct_no_helmet else 0)
         self.no_vest_direct.append(1 if direct_no_vest else 0)
 
-        if has_helmet:
-            self.consecutive_missing_helmet = 0
-        else:
-            self.consecutive_missing_helmet += 1
-
-        if has_vest:
-            self.consecutive_missing_vest = 0
-        else:
-            self.consecutive_missing_vest += 1
-
-        if has_mask:
-            self.consecutive_missing_mask = 0
-        else:
-            self.consecutive_missing_mask += 1
+        self.consecutive_missing_helmet = 0 if has_helmet else self.consecutive_missing_helmet + 1
+        self.consecutive_missing_vest = 0 if has_vest else self.consecutive_missing_vest + 1
+        self.consecutive_missing_mask = 0 if has_mask else self.consecutive_missing_mask + 1
+        self.consecutive_missing_goggles = 0 if has_goggles else self.consecutive_missing_goggles + 1
+        self.consecutive_missing_gloves = 0 if has_gloves else self.consecutive_missing_gloves + 1
+        self.consecutive_missing_boots = 0 if has_boots else self.consecutive_missing_boots + 1
 
     def evaluate(self, required_ppe):
         missing = []
@@ -277,6 +278,17 @@ class PersonComplianceTracker:
             m_ratio = sum(self.mask_history) / max(1, len(self.mask_history))
             if self.consecutive_missing_mask >= 8 and m_ratio < 0.25:
                 missing.append('mask')
+
+        # Goggles, Gloves, Boots checks
+        for key, hist, consec in [
+            ('goggles', self.goggles_history, self.consecutive_missing_goggles),
+            ('gloves', self.gloves_history, self.consecutive_missing_gloves),
+            ('boots', self.boots_history, self.consecutive_missing_boots),
+        ]:
+            if required_ppe.get(key, False):
+                ratio = sum(hist) / max(1, len(hist))
+                if consec >= 8 and ratio < 0.25:
+                    missing.append(key)
 
         self.missing_ppe = missing
         self.is_compliant = (len(missing) == 0)
