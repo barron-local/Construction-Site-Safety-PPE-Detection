@@ -1631,14 +1631,14 @@ def login_page():
 <title>เข้าสู่ระบบผู้ดูแล</title><style>
 body{{margin:0;font-family:"Avenir Next","Sukhumvit Set",system-ui,sans-serif;background:#f4f5f7;display:flex;align-items:center;justify-content:center;min-height:100vh;}}
 .box{{background:#fff;border:1px solid #d9dde2;border-radius:12px;padding:2rem;width:90%;max-width:360px;box-shadow:0 8px 24px rgba(0,0,0,.06);}}
-h2{{margin:0 0 1rem;font-size:1.25rem;color:#16191d;}}
+h2{{margin:0 0 1rem;font-size:1.25rem;color:#16191d;text-align:center;}}
 input{{width:100%;padding:.6rem .75rem;border:1px solid #d9dde2;border-radius:8px;font:inherit;box-sizing:border-box;margin-bottom:.85rem;}}
 button{{width:100%;padding:.65rem;border:0;border-radius:8px;background:#16191d;color:#fff;font:inherit;font-weight:600;cursor:pointer;}}
 .err{{color:#c8102e;font-size:.9rem;margin-bottom:.75rem;}}
 </style></head><body><form class="box" method="post">
-<h2>เข้าสู่ระบบผู้ดูแล (/admin)</h2>
+<h2>เข้าสู่ระบบผู้ดูแล</h2>
 {f'<div class="err">{err}</div>' if err else ''}
-<input type="password" name="password" placeholder="รหัสผ่านผู้ดูแล (ค่าเริ่มต้น: admin1234)" autofocus required>
+<input type="password" name="password" placeholder="กรอกรหัสผ่าน" autofocus required>
 <button type="submit">เข้าสู่ระบบ</button>
 </form></body></html>'''
 
