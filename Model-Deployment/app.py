@@ -1368,30 +1368,31 @@ def generate_frames(clean=False):
                 # เข้ารหัสภาพ JPEG สำหรับการบันทึกและส่งแจ้งเตือน
                 ok_jpg, jpg = cv2.imencode('.jpg', annotated_frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
                 jpg_bytes = jpg.tobytes() if ok_jpg else None
-                
-                # เงื่อนไขการบันทึกภาพลงฐานข้อมูล: บันทึกเสมอถ้าผ่าน (pass) แต่ถ้าไม่ผ่าน (fail) จะขึ้นกับตั้งค่า save_fail_image
-                if jpg_bytes and (is_pass or save_fail_img):
-                    checklog.save_image(logged['id'], jpg_bytes)
-                
-                # ส่งแจ้งเตือน LINE Messaging API (Flex Message Minimal Notion Style)
-                line_notifier.notify_check_result(
-                    log_id=logged['id'],
-                    worker_id=logged.get('code'),
-                    worker_name=logged.get('name'),
-                    is_pass=is_pass,
-                    missing_list=logged.get('missing', []),
-                    jpg_bytes=jpg_bytes
-                )
-                
-                # ส่งแจ้งเตือน Discord Webhook (Rich Embed Minimal Notion Style พร้อมภาพแนบตรง)
-                discord_notifier.notify_check_result(
-                    log_id=logged['id'],
-                    worker_id=logged.get('code'),
-                    worker_name=logged.get('name'),
-                    is_pass=is_pass,
-                    missing_list=logged.get('missing', []),
-                    jpg_bytes=jpg_bytes
-                )
+
+                def _bg_save_and_notify(_logged=dict(logged), _jpg=jpg_bytes, _is_pass=is_pass, _save_fail=save_fail_img):
+                    try:
+                        if _jpg and (_is_pass or _save_fail):
+                            checklog.save_image(_logged['id'], _jpg)
+                        line_notifier.notify_check_result(
+                            log_id=_logged['id'],
+                            worker_id=_logged.get('code'),
+                            worker_name=_logged.get('name'),
+                            is_pass=_is_pass,
+                            missing_list=_logged.get('missing', []),
+                            jpg_bytes=_jpg
+                        )
+                        discord_notifier.notify_check_result(
+                            log_id=_logged['id'],
+                            worker_id=_logged.get('code'),
+                            worker_name=_logged.get('name'),
+                            is_pass=_is_pass,
+                            missing_list=_logged.get('missing', []),
+                            jpg_bytes=_jpg
+                        )
+                    except Exception as _e:
+                        print(f"[!] [BG-NOTIFY] Error: {_e}")
+
+                threading.Thread(target=_bg_save_and_notify, daemon=True).start()
             
             current_time = time.time()
             
