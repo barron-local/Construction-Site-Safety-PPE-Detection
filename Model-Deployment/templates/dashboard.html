@@ -230,8 +230,8 @@ function openEmpDetail(code, name, res, missing, time) {
   document.getElementById('empModalCode').textContent = `รหัสพนักงาน: ${code || '-'}`;
   document.getElementById('empModalTitle').textContent = name || 'ไม่ระบุชื่อ';
   const stBadge = res === 'pass'
-    ? '<span class="badge pass">ตรวจแล้ว (ผ่าน)</span>'
-    : (res === 'fail' ? '<span class="badge fail">ตรวจแล้ว (ไม่ผ่าน)</span>' : '<span class="badge warn">ยังไม่ตรวจวันนี้</span>');
+    ? '<span class="badge pass">ตรวจแล้ว</span>'
+    : (res === 'fail' ? '<span class="badge fail">ตรวจแล้ว</span>' : '<span class="badge warn">ยังไม่ตรวจวันนี้</span>');
   document.getElementById('empModalBody').innerHTML = `
     <div style="display:flex; justify-content:space-between; gap:.5rem;"><span class="muted">สถานะวันนี้</span><span>${stBadge}</span></div>
     <div style="display:flex; justify-content:space-between; gap:.5rem;"><span class="muted">เวลาตรวจล่าสุด</span><strong>${time || '-'}</strong></div>
@@ -311,8 +311,8 @@ async function refreshDashboard() {
       : todayRows.map(r => {
           const res = String(r.status || r.result || 'none').toLowerCase();
           const stBadge = res === 'pass'
-            ? '<span class="badge pass">ตรวจแล้ว (ผ่าน)</span>'
-            : (res === 'fail' ? '<span class="badge fail">ตรวจแล้ว (ไม่ผ่าน)</span>' : '<span class="badge warn">ยังไม่ตรวจ</span>');
+            ? '<span class="badge pass">ตรวจแล้ว</span>'
+            : (res === 'fail' ? '<span class="badge fail">ตรวจแล้ว</span>' : '<span class="badge warn">ยังไม่ตรวจ</span>');
           const missing = Array.isArray(r.missing) ? r.missing.map(m => String(m).toLowerCase()) : [];
           const hBadge = res === 'none' ? '<span class="badge none">-</span>' : badgeHtml(!missing.some(m => m.includes('helmet') || m.includes('hardhat')), 'มี', 'ไม่มี');
           const vBadge = res === 'none' ? '<span class="badge none">-</span>' : badgeHtml(!missing.some(m => m.includes('vest')), 'มี', 'ไม่มี');
