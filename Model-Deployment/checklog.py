@@ -24,6 +24,14 @@ def init():
     _q('CREATE INDEX IF NOT EXISTS idx_check_logs_time ON check_logs (checked_at)')
     _q('CREATE TABLE IF NOT EXISTS check_images (log_id INTEGER PRIMARY KEY, jpg BLOB NOT NULL)')
     _q('CREATE TABLE IF NOT EXISTS employee_photos (code TEXT PRIMARY KEY, photo BLOB NOT NULL)')
+    _q('CREATE TABLE IF NOT EXISTS employee_history_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_code TEXT NOT NULL, '
+       'checked_at TEXT NOT NULL, result TEXT NOT NULL, missing TEXT NOT NULL DEFAULT "")')
+    _q('CREATE INDEX IF NOT EXISTS idx_emp_hist_code_time ON employee_history_logs (emp_code, checked_at)')
+    # Backfill existing check_logs into employee_history_logs once if empty
+    cnt = _q('SELECT COUNT(*) FROM employee_history_logs')
+    if cnt and cnt[0][0] == 0:
+        _q('INSERT INTO employee_history_logs (emp_code, checked_at, result, missing) '
+           'SELECT emp_code, checked_at, result, missing FROM check_logs WHERE emp_code IS NOT NULL ORDER BY id ASC')
 
 
 def valid_code(code):
@@ -123,8 +131,13 @@ def has_employee_photo(code):
 def log_check(code, result, missing):
     """บันทึกผลหนึ่งครั้ง คืน id ของแถวที่เพิ่ม"""
     with closing(sqlite3.connect(DB)) as c:
+        ts = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        miss_str = ','.join(missing or [])
         cur = c.execute('INSERT INTO check_logs (emp_code, checked_at, result, missing) VALUES (?, ?, ?, ?)',
-                        (code, datetime.now().strftime('%Y-%m-%d %H:%M:%S'), result, ','.join(missing or [])))
+                        (code, ts, result, miss_str))
+        if code:
+            c.execute('INSERT INTO employee_history_logs (emp_code, checked_at, result, missing) VALUES (?, ?, ?, ?)',
+                      (code, ts, result, miss_str))
         c.commit()
         return cur.lastrowid
 
@@ -149,14 +162,14 @@ def recent_logs(limit=50):
 
 
 def employee_logs(code, limit=100):
-    """ดึงประวัติการตรวจทั้งหมดของพนักงานคนนั้นย้อนหลัง เรียงจากใหม่ไปเก่า"""
-    rows = _q('SELECT l.id, l.checked_at, l.emp_code, e.name, l.result, l.missing, '
-              '(SELECT 1 FROM check_images i WHERE i.log_id = l.id) FROM check_logs l '
-              'LEFT JOIN employees e ON e.code = l.emp_code WHERE l.emp_code = ? ORDER BY l.id DESC LIMIT ?',
+    """ดึงประวัติการตรวจทั้งหมดของพนักงานคนนั้นย้อนหลัง (จากตารางแยก employee_history_logs) เรียงจากใหม่ไปเก่า"""
+    rows = _q('SELECT h.id, h.checked_at, h.emp_code, e.name, h.result, h.missing '
+              'FROM employee_history_logs h '
+              'LEFT JOIN employees e ON e.code = h.emp_code WHERE h.emp_code = ? ORDER BY h.id DESC LIMIT ?',
               (code, limit))
     return [{'id': i, 'time': t, 'code': c, 'name': n or '', 'result': r,
-             'missing': m.split(',') if m else [], 'has_image': bool(img)}
-            for i, t, c, n, r, m, img in rows]
+             'missing': m.split(',') if m else [], 'has_image': False}
+            for i, t, c, n, r, m in rows]
 
 
 def today_summary():
