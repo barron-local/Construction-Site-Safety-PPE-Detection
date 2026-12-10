@@ -1701,16 +1701,18 @@ def api_logs_export_csv():
     if date_filter:
         rows = [r for r in rows if str(r.get('time', '')).startswith(date_filter)]
     buf = io.StringIO()
-    writer = csv.writer(buf)
-    writer.writerow(['ID', 'วัน / เวลา', 'รหัสพนักงาน', 'ชื่อ', 'ผลรวม', 'อุปกรณ์ที่ขาด'])
+    writer = csv.writer(buf, lineterminator='\r\n')
+    writer.writerow(['ID', 'วัน / เวลา', 'รหัสพนักงาน', 'ชื่อ-นามสกุล', 'ผลรวม', 'อุปกรณ์ที่ขาด'])
+    _miss_th = {'helmet': 'หมวกนิรภัย', 'hardhat': 'หมวกนิรภัย', 'vest': 'เสื้อสะท้อนแสง', 'safety vest': 'เสื้อสะท้อนแสง', 'mask': 'หน้ากาก'}
     for r in rows:
+        miss_list = [_miss_th.get(str(m).strip().lower(), str(m).strip()) for m in (r.get('missing') or []) if str(m).strip()]
         writer.writerow([
             r.get('id', ''),
             r.get('time', ''),
-            r.get('code', ''),
-            r.get('name', ''),
+            r.get('code', '') or '-',
+            r.get('name', '') or '-',
             'ผ่าน' if str(r.get('result', '')).lower() == 'pass' else 'ไม่ผ่าน',
-            ', '.join(r.get('missing') or [])
+            ', '.join(dict.fromkeys(miss_list)) if miss_list else '-'
         ])
     csv_bytes = ('\ufeff' + buf.getvalue()).encode('utf-8')
     fname = f"ppe_logs_{date_filter or 'all'}.csv"
