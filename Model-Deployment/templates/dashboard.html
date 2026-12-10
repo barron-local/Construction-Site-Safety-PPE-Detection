@@ -179,7 +179,7 @@ async function refreshDashboard() {
     document.getElementById('statPassRate').textContent = `อัตราผ่าน: ${rate}%`;
     document.getElementById('lastUpdated').textContent = `อัปเดตเมื่อ ${new Date().toLocaleTimeString('th-TH')}`;
 
-    const todayRows = Array.isArray(todayRes.rows) ? todayRes.rows : [];
+    const todayRows = Array.isArray(todayRes.employees) ? todayRes.employees : (Array.isArray(todayRes.rows) ? todayRes.rows : []);
     const attention = todayRows.filter(r => r.result === 'fail' || r.result === 'none');
     document.getElementById('attentionBadge').textContent = `${attention.length} คน`;
     const attBody = document.getElementById('attentionBody');
