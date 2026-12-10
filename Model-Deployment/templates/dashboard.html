@@ -74,22 +74,18 @@
     <div class="card">
       <div class="label">ตรวจวันนี้ทั้งหมด</div>
       <b id="statTotal">-</b>
-      <div class="sub" id="lastUpdated">กำลังโหลด...</div>
     </div>
     <div class="card pass">
       <div class="label">ผ่านเกณฑ์ (PASS)</div>
       <b id="statPass">-</b>
-      <div class="sub" id="statPassRate">อัตราผ่าน: -%</div>
     </div>
     <div class="card fail">
       <div class="label">ไม่ผ่านเกณฑ์ (FAIL)</div>
       <b id="statFail">-</b>
-      <div class="sub">ต้องสวมหมวก/เสื้อให้ครบ</div>
     </div>
     <div class="card blue">
       <div class="label">พนักงานในระบบ</div>
       <b id="statEmp">-</b>
-      <div class="sub" id="statFace">Face ID: -</div>
     </div>
   </div>
 
@@ -184,8 +180,6 @@ async function refreshDashboard() {
     document.getElementById('statTotal').textContent = total;
     document.getElementById('statPass').textContent = pass;
     document.getElementById('statFail').textContent = fail;
-    document.getElementById('statPassRate').textContent = `อัตราผ่าน: ${rate}%`;
-    document.getElementById('lastUpdated').textContent = `อัปเดตเมื่อ ${new Date().toLocaleTimeString('th-TH')}`;
 
     const todayRows = Array.isArray(todayRes.employees) ? todayRes.employees : (Array.isArray(todayRes.rows) ? todayRes.rows : []);
     document.getElementById('attentionBadge').textContent = `${todayRows.length} คน`;
@@ -214,8 +208,6 @@ async function refreshDashboard() {
 
     const empList = Array.isArray(empRes) ? empRes : (empRes.employees || []);
     document.getElementById('statEmp').textContent = empList.length;
-    const faceCount = empList.filter(e => e.has_face || e.face_registered).length;
-    document.getElementById('statFace').textContent = `ลงทะเบียนใบหน้าแล้ว: ${faceCount} คน`;
 
     const kState = kioskRes.state || 'idle';
     const kBadge = document.getElementById('kioskStateBadge');
