@@ -245,7 +245,10 @@ function badgeHtml(ok, labelPass = 'ผ่าน', labelFail = 'ไม่ผ่�
   return `<span class="badge none">-</span>`;
 }
 
+let _isPolling = false;
 async function refreshDashboard() {
+  if (_isPolling) return;
+  _isPolling = true;
   try {
     const [todayRes, logsRes, empRes, kioskRes, cfgRes] = await Promise.all([
       fetch('/api/today').then(r => r.json()).catch(() => ({})),
@@ -268,18 +271,17 @@ async function refreshDashboard() {
     const todayRows = Array.isArray(todayRes.employees) ? todayRes.employees : (Array.isArray(todayRes.rows) ? todayRes.rows : []);
     document.getElementById('attentionBadge').textContent = `${todayRows.length} คน`;
     const attBody = document.getElementById('attentionBody');
-    if (!todayRows.length) {
-      attBody.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center;">ยังไม่มีข้อมูลพนักงานในระบบ</td></tr>';
-    } else {
-      attBody.innerHTML = todayRows.map(r => {
-        const res = String(r.result || 'none').toLowerCase();
-        const stBadge = res === 'pass'
-          ? '<span class="badge pass">ตรวจแล้ว (ผ่าน)</span>'
-          : (res === 'fail' ? '<span class="badge fail">ตรวจแล้ว (ไม่ผ่าน)</span>' : '<span class="badge warn">ยังไม่ตรวจ</span>');
-        const missing = Array.isArray(r.missing) ? r.missing.map(m => String(m).toLowerCase()) : [];
-        const hBadge = res === 'none' ? '<span class="badge none">-</span>' : badgeHtml(!missing.some(m => m.includes('helmet') || m.includes('hardhat')), 'มี', 'ไม่มี');
-        const vBadge = res === 'none' ? '<span class="badge none">-</span>' : badgeHtml(!missing.some(m => m.includes('vest')), 'มี', 'ไม่มี');
-        return `<tr>
+    const nextAttHtml = !todayRows.length
+      ? '<tr><td colspan="6" class="muted" style="text-align:center;">ยังไม่มีข้อมูลพนักงานในระบบ</td></tr>'
+      : todayRows.map(r => {
+          const res = String(r.result || 'none').toLowerCase();
+          const stBadge = res === 'pass'
+            ? '<span class="badge pass">ตรวจแล้ว (ผ่าน)</span>'
+            : (res === 'fail' ? '<span class="badge fail">ตรวจแล้ว (ไม่ผ่าน)</span>' : '<span class="badge warn">ยังไม่ตรวจ</span>');
+          const missing = Array.isArray(r.missing) ? r.missing.map(m => String(m).toLowerCase()) : [];
+          const hBadge = res === 'none' ? '<span class="badge none">-</span>' : badgeHtml(!missing.some(m => m.includes('helmet') || m.includes('hardhat')), 'มี', 'ไม่มี');
+          const vBadge = res === 'none' ? '<span class="badge none">-</span>' : badgeHtml(!missing.some(m => m.includes('vest')), 'มี', 'ไม่มี');
+          return `<tr>
           <td>${r.code || '-'}</td>
           <td>${r.name || '-'}</td>
           <td>${stBadge}</td>
@@ -287,8 +289,8 @@ async function refreshDashboard() {
           <td>${vBadge}</td>
           <td><button type="button" onclick="openEmpDetail('${r.code || ''}', '${(r.name || '').replace(/'/g, "\\'")}', '${res}', '${missing.join(', ')}', '${r.time || ''}')" style="padding:.25rem .65rem; font-size:.82rem; border-radius:6px; border:1px solid var(--line); background:#fff; cursor:pointer;">ดูรายละเอียด</button></td>
         </tr>`;
-      }).join('');
-    }
+        }).join('');
+    if (attBody.innerHTML !== nextAttHtml) attBody.innerHTML = nextAttHtml;
 
     const empList = Array.isArray(empRes) ? empRes : (empRes.employees || []);
     document.getElementById('statEmp').textContent = empList.length;
@@ -306,16 +308,15 @@ async function refreshDashboard() {
 
     const logs = Array.isArray(logsRes) ? logsRes.slice(0, 15) : (logsRes.logs || []).slice(0, 15);
     const tbody = document.getElementById('recentLogsBody');
-    if (!logs.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center;">ยังไม่มีประวัติการตรวจ</td></tr>';
-    } else {
-      tbody.innerHTML = logs.map(row => {
-        const missing = Array.isArray(row.missing) ? row.missing.map(m => String(m).toLowerCase()) : [];
-        const res = String(row.result || '').toLowerCase();
-        const helmetOk = !missing.some(m => m.includes('helmet') || m.includes('hardhat'));
-        const vestOk = !missing.some(m => m.includes('vest'));
-        const overallOk = res === 'pass' ? true : (res === 'fail' ? false : null);
-        return `
+    const nextLogsHtml = !logs.length
+      ? '<tr><td colspan="6" class="muted" style="text-align:center;">ยังไม่มีประวัติการตรวจ</td></tr>'
+      : logs.map(row => {
+          const missing = Array.isArray(row.missing) ? row.missing.map(m => String(m).toLowerCase()) : [];
+          const res = String(row.result || '').toLowerCase();
+          const helmetOk = !missing.some(m => m.includes('helmet') || m.includes('hardhat'));
+          const vestOk = !missing.some(m => m.includes('vest'));
+          const overallOk = res === 'pass' ? true : (res === 'fail' ? false : null);
+          return `
         <tr>
           <td>${row.time || row.timestamp || '-'}</td>
           <td>${row.code || row.emp_code || '-'}</td>
@@ -324,15 +325,17 @@ async function refreshDashboard() {
           <td>${badgeHtml(vestOk)}</td>
           <td>${badgeHtml(overallOk)}</td>
         </tr>`;
-      }).join('');
-    }
+        }).join('');
+    if (tbody.innerHTML !== nextLogsHtml) tbody.innerHTML = nextLogsHtml;
   } catch (err) {
     console.error('Dashboard refresh error:', err);
+  } finally {
+    _isPolling = false;
   }
 }
 
 refreshDashboard();
-setInterval(refreshDashboard, 5000);
+setInterval(refreshDashboard, 1000);
 </script>
 </body>
 </html>
