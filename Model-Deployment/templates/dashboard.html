@@ -94,15 +94,24 @@
   </div>
 
   <div class="grid-2">
-    <section>
+    <section class="table-wrap">
       <h2>
-        <span>อัตราการปฏิบัติตามกฎความปลอดภัยวันนี้</span>
-        <span class="badge pass" id="rateBadge">-%</span>
+        <span>พนักงานที่ต้องติดตามวันนี้ (ไม่ผ่าน / ยังไม่ตรวจ)</span>
+        <span class="badge fail" id="attentionBadge">0 คน</span>
       </h2>
-      <div class="progress-track">
-        <div class="progress-fill" id="rateBar" style="width: 0%;"></div>
-      </div>
-      <div class="muted" id="rateDetail">รอข้อมูลจากระบบ...</div>
+      <table>
+        <thead>
+          <tr>
+            <th>รหัส</th>
+            <th>ชื่อ</th>
+            <th>สถานะวันนี้</th>
+            <th>รายการที่ขาด</th>
+          </tr>
+        </thead>
+        <tbody id="attentionBody">
+          <tr><td colspan="4" class="muted">กำลังโหลด...</td></tr>
+        </tbody>
+      </table>
     </section>
 
     <section>
@@ -168,12 +177,23 @@ async function refreshDashboard() {
     document.getElementById('statPass').textContent = pass;
     document.getElementById('statFail').textContent = fail;
     document.getElementById('statPassRate').textContent = `อัตราผ่าน: ${rate}%`;
-    document.getElementById('rateBadge').textContent = `${rate}%`;
-    document.getElementById('rateBar').style.width = `${rate}%`;
-    document.getElementById('rateDetail').textContent = total > 0
-      ? `ผ่าน ${pass} จาก ${total} ครั้ง (ไม่ผ่าน ${fail} ครั้ง)`
-      : 'ยังไม่มีรายการตรวจในวันนี้';
     document.getElementById('lastUpdated').textContent = `อัปเดตเมื่อ ${new Date().toLocaleTimeString('th-TH')}`;
+
+    const todayRows = Array.isArray(todayRes.rows) ? todayRes.rows : [];
+    const attention = todayRows.filter(r => r.result === 'fail' || r.result === 'none');
+    document.getElementById('attentionBadge').textContent = `${attention.length} คน`;
+    const attBody = document.getElementById('attentionBody');
+    if (!attention.length) {
+      attBody.innerHTML = '<tr><td colspan="4" class="muted">พนักงานทุกคนผ่านเกณฑ์ครบแล้ววันนี้</td></tr>';
+    } else {
+      attBody.innerHTML = attention.slice(0, 8).map(r => {
+        const stBadge = r.result === 'fail'
+          ? '<span class="badge fail">ไม่ผ่าน</span>'
+          : '<span class="badge warn">ยังไม่ตรวจ</span>';
+        const missText = Array.isArray(r.missing) && r.missing.length ? r.missing.join(', ') : '-';
+        return `<tr><td>${r.code || '-'}</td><td>${r.name || '-'}</td><td>${stBadge}</td><td>${missText}</td></tr>`;
+      }).join('');
+    }
 
     const empList = Array.isArray(empRes) ? empRes : (empRes.employees || []);
     document.getElementById('statEmp').textContent = empList.length;
