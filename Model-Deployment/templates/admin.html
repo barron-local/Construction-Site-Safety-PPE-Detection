@@ -607,6 +607,15 @@
               <label style="font-weight: normal; cursor: pointer;">
                 <input type="checkbox" id="ppeMask" onchange="switchPpeQuick()"> หน้ากาก (Mask)
               </label>
+              <label style="display:flex; align-items:center; gap:.4rem; cursor:pointer; font-weight:500;">
+                <input type="checkbox" id="ppeGoggles" onchange="switchPpeQuick()"> แว่นตานิรภัย (Goggles)
+              </label>
+              <label style="display:flex; align-items:center; gap:.4rem; cursor:pointer; font-weight:500;">
+                <input type="checkbox" id="ppeGloves" onchange="switchPpeQuick()"> ถุงมือ (Gloves)
+              </label>
+              <label style="display:flex; align-items:center; gap:.4rem; cursor:pointer; font-weight:500;">
+                <input type="checkbox" id="ppeBoots" onchange="switchPpeQuick()"> รองเท้าเซฟตี้ (Boots)
+              </label>
             </div>
             <div class="form-hint">ติ๊กเลือกหรือติ๊กออกแล้วระบบจะอัปเดตเงื่อนไขจุดตรวจทันที</div>
           </div>
@@ -1687,6 +1696,9 @@ async function loadSettings() {
     $('ppeHelmet').checked = ppe.helmet !== false;
     $('ppeVest').checked = ppe.vest !== false;
     $('ppeMask').checked = !!ppe.mask;
+    if ($('ppeGoggles')) $('ppeGoggles').checked = !!ppe.goggles;
+    if ($('ppeGloves')) $('ppeGloves').checked = !!ppe.gloves;
+    if ($('ppeBoots')) $('ppeBoots').checked = !!ppe.boots;
     syncPreviewChecklist();
 
     // LINE Notification settings
@@ -1739,7 +1751,10 @@ async function saveCameraSettings(e) {
     required_ppe: {
       helmet: $('ppeHelmet').checked,
       vest: $('ppeVest').checked,
-      mask: $('ppeMask').checked
+      mask: $('ppeMask').checked,
+      goggles: $('ppeGoggles') ? $('ppeGoggles').checked : false,
+      gloves: $('ppeGloves') ? $('ppeGloves').checked : false,
+      boots: $('ppeBoots') ? $('ppeBoots').checked : false
     }
   };
 
