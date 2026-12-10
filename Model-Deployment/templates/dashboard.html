@@ -131,10 +131,11 @@
           <th>หมวกนิรภัย</th>
           <th>เสื้อสะท้อนแสง</th>
           <th>ผลรวม</th>
+          <th>ภาพผลลัพธ์</th>
         </tr>
       </thead>
       <tbody id="recentLogsBody">
-        <tr><td colspan="6" class="muted" style="text-align:center;">กำลังโหลดข้อมูล...</td></tr>
+        <tr><td colspan="7" class="muted" style="text-align:center;">กำลังโหลดข้อมูล...</td></tr>
       </tbody>
     </table>
   </section>
@@ -176,7 +177,15 @@
   </div>
 </div>
 
+<div id="imgPreviewModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.75); z-index:1000; align-items:center; justify-content:center;" onclick="this.style.display='none'">
+  <img id="imgPreviewEl" src="" alt="ภาพผลตรวจ" style="max-width:90vw; max-height:86vh; border-radius:12px; box-shadow:0 16px 40px rgba(0,0,0,.35);">
+</div>
+
 <script>
+function openImgPreview(src) {
+  document.getElementById('imgPreviewEl').src = src;
+  document.getElementById('imgPreviewModal').style.display = 'flex';
+}
 let _empHistList = [];
 let _empHistPage = 1;
 const _EMP_HIST_PAGE_SIZE = 10;
@@ -346,13 +355,16 @@ async function refreshDashboard() {
     if (dayCountEl) dayCountEl.textContent = logs.length;
     const tbody = document.getElementById('recentLogsBody');
     const nextLogsHtml = !logs.length
-      ? '<tr><td colspan="6" class="muted" style="text-align:center;">ยังไม่มีประวัติการตรวจในวันที่เลือก</td></tr>'
+      ? '<tr><td colspan="7" class="muted" style="text-align:center;">ยังไม่มีประวัติการตรวจในวันที่เลือก</td></tr>'
       : logs.map(row => {
           const missing = Array.isArray(row.missing) ? row.missing.map(m => String(m).toLowerCase()) : [];
           const res = String(row.result || '').toLowerCase();
           const helmetOk = !missing.some(m => m.includes('helmet') || m.includes('hardhat'));
           const vestOk = !missing.some(m => m.includes('vest'));
           const overallOk = res === 'pass' ? true : (res === 'fail' ? false : null);
+          const imgCell = row.has_image && row.id
+            ? `<img src="/api/check_image/${row.id}.jpg" alt="ภาพผลตรวจ" onclick="openImgPreview('/api/check_image/${row.id}.jpg')" style="width:48px; height:36px; object-fit:cover; border-radius:6px; border:1px solid var(--line); cursor:pointer; vertical-align:middle;">`
+            : '<span class="muted">-</span>';
           return `
         <tr>
           <td>${formatThaiDateTime(row.time || row.timestamp)}</td>
@@ -361,6 +373,7 @@ async function refreshDashboard() {
           <td>${badgeHtml(helmetOk)}</td>
           <td>${badgeHtml(vestOk)}</td>
           <td>${badgeHtml(overallOk)}</td>
+          <td>${imgCell}</td>
         </tr>`;
         }).join('');
     if (tbody.innerHTML !== nextLogsHtml) tbody.innerHTML = nextLogsHtml;
