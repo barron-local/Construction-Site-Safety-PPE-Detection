@@ -1625,7 +1625,10 @@ def login_page():
         expected = current_settings.get('admin_password') or os.environ.get('ADMIN_PASSWORD', 'admin1234')
         if pwd == expected:
             session['admin_logged_in'] = True
-            return redirect(request.args.get('next') or '/admin')
+            next_url = (request.args.get('next') or '').strip()
+            if not next_url.startswith('/') or next_url.startswith('//') or '\\' in next_url:
+                next_url = '/admin'
+            return redirect(next_url)
         err = 'รหัสผ่านไม่ถูกต้อง'
     return f'''<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>เข้าสู่ระบบผู้ดูแล</title><style>
