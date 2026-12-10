@@ -113,8 +113,12 @@
 
   <section class="table-wrap">
     <h2>
-      <span>รายการตรวจล่าสุด (15 รายการ)</span>
-      <a href="/logs" style="font-size:.9rem; color: var(--blue); text-decoration:none;">ดูทั้งหมด &rarr;</a>
+      <span>รายการตรวจประจำวัน (<span id="logDayCount">0</span> รายการ)</span>
+      <span style="display:flex; gap:.5rem; align-items:center; font-weight:400;">
+        <input type="date" id="logDatePicker" onchange="refreshDashboard()" style="padding:.25rem .5rem; border:1px solid var(--line); border-radius:6px; font:inherit; font-size:.88rem;">
+        <button type="button" onclick="resetLogDateToday()" style="padding:.25rem .6rem; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; font-size:.84rem;">วันนี้</button>
+        <a href="/logs" style="font-size:.9rem; color: var(--blue); text-decoration:none; margin-left:.25rem;">ดูทั้งหมด &rarr;</a>
+      </span>
     </h2>
     <table>
       <thead>
@@ -306,10 +310,14 @@ async function refreshDashboard() {
     const ppeList = ['helmet', 'vest', 'mask'].filter(k => req[k]).map(k => ({ helmet: 'หมวก', vest: 'เสื้อกั๊ก', mask: 'หน้ากาก' }[k]));
     document.getElementById('cfgPPE').textContent = ppeList.length ? ppeList.join(', ') : '-';
 
-    const logs = Array.isArray(logsRes) ? logsRes.slice(0, 15) : (logsRes.logs || []).slice(0, 15);
+    const selectedDate = (document.getElementById('logDatePicker') && document.getElementById('logDatePicker').value) || getLocalTodayStr();
+    const allLogs = Array.isArray(logsRes) ? logsRes : (logsRes.logs || []);
+    const logs = allLogs.filter(row => String(row.time || row.timestamp || '').startsWith(selectedDate));
+    const dayCountEl = document.getElementById('logDayCount');
+    if (dayCountEl) dayCountEl.textContent = logs.length;
     const tbody = document.getElementById('recentLogsBody');
     const nextLogsHtml = !logs.length
-      ? '<tr><td colspan="6" class="muted" style="text-align:center;">ยังไม่มีประวัติการตรวจ</td></tr>'
+      ? '<tr><td colspan="6" class="muted" style="text-align:center;">ยังไม่มีประวัติการตรวจในวันที่เลือก</td></tr>'
       : logs.map(row => {
           const missing = Array.isArray(row.missing) ? row.missing.map(m => String(m).toLowerCase()) : [];
           const res = String(row.result || '').toLowerCase();
