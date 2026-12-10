@@ -106,7 +106,7 @@
         </tr>
       </thead>
       <tbody id="attentionBody">
-        <tr><td colspan="6" class="muted">กำลังโหลด...</td></tr>
+        <tr><td colspan="6" class="muted" style="text-align:center;">กำลังโหลด...</td></tr>
       </tbody>
     </table>
   </section>
@@ -128,7 +128,7 @@
         </tr>
       </thead>
       <tbody id="recentLogsBody">
-        <tr><td colspan="6" class="muted">กำลังโหลดข้อมูล...</td></tr>
+        <tr><td colspan="6" class="muted" style="text-align:center;">กำลังโหลดข้อมูล...</td></tr>
       </tbody>
     </table>
   </section>
@@ -269,7 +269,7 @@ async function refreshDashboard() {
     document.getElementById('attentionBadge').textContent = `${todayRows.length} คน`;
     const attBody = document.getElementById('attentionBody');
     if (!todayRows.length) {
-      attBody.innerHTML = '<tr><td colspan="6" class="muted">ยังไม่มีข้อมูลพนักงานในระบบ</td></tr>';
+      attBody.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center;">ยังไม่มีข้อมูลพนักงานในระบบ</td></tr>';
     } else {
       attBody.innerHTML = todayRows.map(r => {
         const res = String(r.result || 'none').toLowerCase();
@@ -307,7 +307,7 @@ async function refreshDashboard() {
     const logs = Array.isArray(logsRes) ? logsRes.slice(0, 15) : (logsRes.logs || []).slice(0, 15);
     const tbody = document.getElementById('recentLogsBody');
     if (!logs.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="muted">ยังไม่มีประวัติการตรวจ</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center;">ยังไม่มีประวัติการตรวจ</td></tr>';
     } else {
       tbody.innerHTML = logs.map(row => {
         const missing = Array.isArray(row.missing) ? row.missing.map(m => String(m).toLowerCase()) : [];
