@@ -37,3 +37,7 @@ Model-Deployment/production_models/yolo11x_ppe_sota_enterprise.pt
 Model-Deployment/static/test_runs/
 Model-Deployment/static/vs_benchmark_results/
 test_results_5_images/
+
+.env
+Model-Deployment/.env
+backups/

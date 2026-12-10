@@ -24,7 +24,15 @@ from line_notifier import LineNotifier
 from discord_notifier import DiscordNotifier
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'N/A'
+_env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
+if os.path.exists(_env_path):
+    with open(_env_path, encoding='utf-8') as _f:
+        for _line in _f:
+            _line = _line.strip()
+            if _line and not _line.startswith('#') and '=' in _line:
+                _k, _v = _line.split('=', 1)
+                os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
+app.config['SECRET_KEY'] = os.environ.get('FLASK_SECRET_KEY', 'ppe-safety-secret-key')
 app.config['TEMPLATES_AUTO_RELOAD'] = True
 app.jinja_env.auto_reload = True
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
